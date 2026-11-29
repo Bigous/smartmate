@@ -1,0 +1,83 @@
+# Decision log
+
+Baseline: conversation and research on 2026-11-29. Proposals may change following prototypes and team preferences.
+
+## D001 — Persistent server-side execution
+
+**Status: confirmed requirement.** Firstmate and development run on `bigous-dev`; clients connect over VPN/SSH. The layout must preserve continuity when switching computers. Moving work to the laptop must not be a prerequisite.
+
+## D002 — Three client operating systems
+
+**Status: confirmed requirement.** Windows, macOS, and Ubuntu have equal functional importance. Shortcut and launcher adaptations are expected; a mandatory dependency on a macOS-only operation does not satisfy the requirement.
+
+## D003 — Compose a custom layout
+
+**Status: confirmed decision.** Build and maintain the layout and its visual implementation in this repository, inspired by Grand Fleet's fleet/character presentation. Grand Fleet is a design reference only: no fork, required installation, generated-module base, or dependency on its releases or PR acceptance. The user chose this approach to avoid maintaining two projects and waiting for upstream changes.
+
+Use Herdr's supported APIs and create original visual behavior and artwork. Evaluate existing modules for other integrations individually; the decision does not require rebuilding Firstmate, VS Code, DBX, or Craft. Kanso and other layouts remain research references.
+
+## D004 — VS Code through Remote SSH
+
+**Status: recommended proposal.** Open the same remote worktree in a full editor. Internal Herdr editing is complementary. Opening a file/PR must preserve the selected worker's context.
+
+## D005 — DBX as a core integration
+
+**Status: inclusion confirmed; topology pending.** DBX supports analysis and script execution. Prioritize its documented CLI/MCP interfaces; evaluate Web for access from any client. Do not choose a deployment or expand permissions during this phase.
+
+## D006 — Craft as a core integration
+
+**Status: inclusion confirmed; implementation pending.** Craft applications and MCPs participate in tasks. Native files, previews, executors, and revisions must remain associated. Remote GUI and headless operations require validation per application.
+
+## D007 — Honest status and evidence
+
+**Status: planning principle.** Separate proposed, upstream-documented, and validated behavior. Expose disconnection, stale data, and failures; do not display success without an observed result. Agent status does not mean a PR was approved or a script was applied.
+
+## D008 — Isolated, reproducible installation
+
+**Status: recommended proposal.** Test in a separate app home, pin dependency revisions, and preserve the daily environment. Define installation/removal and updates before distributing to the team. Evaluate herdr-pkg without making it mandatory now.
+
+## D009 — Publication and visual identity
+
+**Status: direction confirmed; design details pending.** Create this project's own visual implementation and artwork, with Grand Fleet as inspiration. The README will publicly describe actual behavior. The project name is Smart Mate (`smart-mate`); its license, character style, and final artwork have not been chosen. Separate code licensing from rights to characters and assets.
+
+## D010 — English repository content
+
+**Status: confirmed requirement.** README files, documentation, agent instructions, comments, and filenames are maintained in English. Proper names and external identifiers keep their original spelling. Conversation with the user can remain in Portuguese.
+
+## D011 — Project name and portable session context
+
+**Status: confirmed decision.** The project is Smart Mate, with repository/folder name `smart-mate`. The user will rename the current folder and open a new session. Keep repository links relative, discover the actual workspace root, and retain a versioned handoff so the next session does not depend on this conversation. External `herdr-firstmate` reference URLs retain their original names.
+
+## D012 — Core/Desktop as the implementation target
+
+**Status: user-confirmed on 2026-11-29, resumed session.** Build Smart Mate for
+Core/`hc` and Herdr Desktop. The user currently has a secondmate and knows the
+installed hc adapter cannot spawn secondmates yet, but expects upstream support
+and intends to use hc/Desktop exclusively. This expectation is not a delivered
+upstream capability. Do not block isolated Smart Mate implementation on that
+limit or implement a parallel TUI adapter. Existing TUI tasks remain untouched;
+no migration or backend change is implied.
+
+## Open inventory questions
+
+The [P0 inventory](inventory.md) narrows several questions below: one observed
+home explicitly selects `hc`, the remote Core is 0.1.22, and supervision metadata
+is available. A sampled hc task was reconciled with its worker process; complete
+home-label and continuity checks remain open. D012 resolves the target-runtime
+choice despite the current secondmate spawn limitation.
+
+| Question | Impact |
+| --- | --- |
+| Which Firstmate backend and home are active? Are secondmates used? | Feasibility of native Desktop workers without changing the existing workflow. |
+| Which Core session and remote version are active? | Discovery, labels, and reconnection. |
+| Does each person have their own account, Firstmate, and worktrees? | Ownership, permissions, and concurrency. |
+| Where do DBX and its connections run? Which engines are used? | CLI/MCP/Web selection and support without Desktop. |
+| Which environments/tenants and SQL permissions apply to each task? | Appropriate context and execution. |
+| Which Craft applications/versions exist on each executor? Is a graphical session available? | Available operations and continuity without a client. |
+| How are private artifacts stored and shared? | Access, retention, transfer, and review. |
+| How are SmartComex builds, tests, and previews started? | Real runbooks and actions per repository. |
+| Will reviews be published through VS Code or also within Herdr? | GitHub integration scope. |
+| Should notifications reach phones? Which private channel? | Notification integration and content handling. |
+| Which Windows, macOS, and Ubuntu versions/CPUs must be supported? | Release and test matrix. |
+
+These gaps do not prevent documentation or isolated component development. Resolve them before dependent operations, using available discovery and without asking the user for information already accessible in the authorized environment.
