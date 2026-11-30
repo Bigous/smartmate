@@ -2,6 +2,7 @@ import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { focused, spaces, panes, machines, props, theme, exec, checking, nextCommand, shared, terminals, setShared, appHome, readTextFile, window } from "herdr";
 import { resolveTarget, sameTarget } from "./target.js";
+import { sourceIdentity, taskBoard, reviewBaseline } from "./tasks.js";
 
 function currentTarget() {
   return resolveTarget({ focus: focused(), spaces: spaces(), panes: panes(), machines: machines(),
@@ -43,7 +44,10 @@ export default class SmartMateContext extends View {
         if(value.fleet?.schema!=="fm-fleet-snapshot.v1"||value.fleet.fm_home!==config.home
           ||!Array.isArray(value.fleet.tasks)||!Array.isArray(value.fleet.backlog?.records))throw new Error("Unexpected fleet schema");
         const current=this.source();if(current?.machine!==config.machine||current.home!==config.home)return;
-        setShared("smartmate.fleetSnapshot",{...value,machine:config.machine,receivedAt:Date.now()});
+        const snapshot={...value,machine:config.machine,receivedAt:Date.now()};
+        setShared("smartmate.fleetSnapshot",snapshot);
+        const baselines=shared("smartmate.reviewBaselines")??{},identity=sourceIdentity(config);
+        if(!baselines[identity])setShared("smartmate.reviewBaselines",{...baselines,[identity]:reviewBaseline(taskBoard(snapshot,shared("smartmate.snapshot"),config))});
       }catch(error){const current=this.source();if(current?.machine===config.machine&&current.home===config.home){
         const previous=shared("smartmate.fleetSnapshot");
         setShared("smartmate.fleetSnapshot",{...(previous?.machine===config.machine&&previous.home===config.home?previous:{}),

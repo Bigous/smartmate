@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks } from "../mods/smart-mate-board/model.js";
 import { attentionSummary, sourceIdentity } from "../src/tasks.js";
+import { reviewBaseline, catchupChanges } from "../src/tasks.js";
 
 const config={machine:"dev",home:"/srv/fm",session:"default"};
 const task=(id,state="working")=>({id,backend:"hc",spawn_gen:"generation-a",current_state:{state,source:"run-step"},
@@ -31,6 +32,16 @@ test("attention badges count only fresh same-home data and acknowledge exact dec
   assert.equal(attentionSummary(data,null,{...config,home:"/other"},seen,1001).count,0);
   assert.equal(attentionSummary(data,null,config,seen,91000).fresh,false);
   assert.equal(attentionSummary({...data,error:"offline"},null,config,seen,1001).fresh,false);
+});
+
+test("catch-up persists an explicit baseline and never mistakes omitted records for completion",()=>{
+  const board={official:true,warnings:[],rows:[{id:"a",title:"A",group:"in_progress"},{id:"b",title:"B",group:"queued"}]};
+  const baseline=reviewBaseline(board,1000);
+  const latest={...board,rows:[{...board.rows[0],group:"completed"},{id:"c",title:"C",group:"attention"}]};
+  const changes=catchupChanges(latest,JSON.parse(JSON.stringify(baseline)));
+  assert.deepEqual(changes.map(change=>change.kind),["Recorded complete","New task","No longer in inventory"]);
+  assert.equal(catchupChanges({...latest,warnings:["limited"]},baseline).some(change=>change.removed),false);
+  assert.deepEqual(catchupChanges(board,baseline),[]);assert.deepEqual(catchupChanges(board,null),[]);
 });
 
 test("official backlog separates live decisions, deferred holds, blocked dependencies and completed records",()=>{

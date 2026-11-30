@@ -175,3 +175,5 @@ Search/project filtering is implemented. The user authorized all six follow-up i
 Attention badges are implemented. src/tasks.js is now canonical; build generates board/model.js and chrome/context tasks.js copies. Counts are independent of panel visibility and search filters; opening Tasks acknowledges fresh current attention versions.
 
 Inbox is implemented via canonical src/firstmate_actions.py and board/operations.js. Local drafts retain stable request IDs across retries and reloads. Three Linux action tests include actual upstream Inbox in an isolated temporary home (one note across two submissions); live readiness/receipts were read without sending a note to the active coordinator.
+
+Catch-up is implemented using per-machine/home shared review baselines. First official observation initializes the baseline; only Mark reviewed advances it. Limited or invalid inventories suppress removal claims. No model call or worker message is used.

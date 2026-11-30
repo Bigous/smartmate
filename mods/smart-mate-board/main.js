@@ -1,7 +1,7 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Editor, EditorState } from "gpui-base";
-import { props, theme, run, shared, nextCommand, checking, spaces, focused, openOverlay } from "herdr";
-import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity } from "./model.js";
+import { props, theme, run, shared, setShared, nextCommand, checking, spaces, focused, openOverlay } from "herdr";
+import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity, reviewBaseline, catchupChanges } from "./model.js";
 import { firstmateAction } from "./operations.js";
 
 const labels = { working:"Working", parked:"Validation gate", paused:"Paused", done:"Done reported",
@@ -35,7 +35,8 @@ export default class SmartMateBoard extends View {
       const command=await nextCommand();
       if(command==="refresh")run("smart-mate-context.refresh");
       if(taskGroups.some(([id])=>id===command)){this.filter=command;this.selected=null;}
-      if(command==="back")this.selected=null;
+      if(command==="back"){this.selected=null;this.mode="tasks";}
+      if(command==="catchup"){this.mode="catchup";this.selected=null;}
       if(command==="inbox"){this.mode="inbox";this.selected=null;this.loadInbox(taskCx);}
       if(command==="inspect"){
         const board=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source());
@@ -92,6 +93,26 @@ export default class SmartMateBoard extends View {
         .child(div().text_size(11).whitespace_normal().child(String(note.body??"").slice(0,2000)))
         .when(Boolean(receipts?.replies?.find(reply=>reply.id===note.id)),el=>el.child(div().text_size(11).whitespace_normal()
           .child("Reply: "+receipts.replies.find(reply=>reply.id===note.id).body)))));
+  }
+
+  catchupView(board,config,fresh,t){
+    const baselines=shared("smartmate.reviewBaselines")??{},baseline=baselines[sourceIdentity(config)];
+    const changes=catchupChanges(board,baseline);
+    return v_flex().px(12).pb(12).gap(8).flex_1().min_h(0).overflow_y_scrollbar()
+      .child(this.button("catchup-back","← Back to tasks",(_e,cx)=>{this.mode="tasks";cx.notify();},t))
+      .child(div().text_size(14).font_semibold().child("Since last review"))
+      .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(baseline?`Baseline: ${new Date(baseline.at).toISOString()}`:"The first successful observation starts your baseline."))
+      .child(this.button("catchup-reviewed","Mark reviewed",()=>{
+        if(!fleetFresh(shared("smartmate.fleetSnapshot"),this.source())||sourceIdentity(config)!==sourceIdentity(this.source()))return;
+        const latest=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),config);
+        setShared("smartmate.reviewBaselines",{...(shared("smartmate.reviewBaselines")??{}),[sourceIdentity(config)]:reviewBaseline(latest)});
+      },t).disabled(!fresh||!board.official))
+      .when(!changes.length,el=>el.child(div().text_size(12).text_color(t.muted).whitespace_normal().child("No observed changes since this baseline.")))
+      .children(changes.map(change=>v_flex().p(10).gap(5).rounded(5).bg(t.chrome).flex_none()
+        .cursor_pointer().on_click((_e,cx)=>{if(!change.removed){this.selected=change.id;this.mode="tasks";cx.notify();}})
+        .child(div().text_size(10).text_color(t.accent).child(change.kind))
+        .child(div().text_size(12).whitespace_normal().child(change.title))))
+      .child(div().text_size(10).text_color(t.muted).whitespace_normal().child("Observation differences, not a complete event history. Removed records do not imply completion."));
   }
 
   button(id,label,action,t,active=false) {
@@ -168,6 +189,7 @@ export default class SmartMateBoard extends View {
     const selection=shared("smartmate.taskProjectSelection");
     const project=selection?.source===key?selection.project:"";
     const matching=filterTasks(board.rows,this.search.value(),project);
+    const changes=catchupChanges(board,(shared("smartmate.reviewBaselines")??{})[sourceIdentity(config)]);
     const visible=matching.filter(row=>row.group===this.filter);
     const statusColor=row=>row.group==="attention"?t.blocked:row.group==="completed"?t.done:row.group==="in_progress"?t.working:t.muted;
     return v_flex().size_full().min_h(0).bg(t.surface).text_color(t.foreground)
@@ -185,7 +207,9 @@ export default class SmartMateBoard extends View {
           .tooltip(config?.home??"No Firstmate home configured for this machine")
           .child(config?`Firstmate · ${config.label??config.machine}`:"Select a configured remote workspace")))
       .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
-        .child(this.button("smartmate-new-request","Inbox / New request",(_e,cx)=>{this.mode="inbox";cx.spawn(taskCx=>this.loadInbox(taskCx));cx.notify();},t))))
+        .gap(5).flex_wrap()
+        .child(this.button("smartmate-new-request","Inbox / New request",(_e,cx)=>{this.mode="inbox";cx.spawn(taskCx=>this.loadInbox(taskCx));cx.notify();},t))
+        .child(this.button("smartmate-catchup",`Since last review (${changes.length})`,(_e,cx)=>{this.mode="catchup";cx.notify();},t))))
       .when(Boolean(config)&&(!fresh||reading),el=>el.child(div().mx(12).mb(8).p(8).rounded(4).bg(t.chrome)
         .text_size(10.5).text_color(t.muted).whitespace_normal()
         .child(reading?"Refreshing official backlog… Last observation remains visible."
@@ -202,6 +226,7 @@ export default class SmartMateBoard extends View {
           },t,this.filter===id).flex_1().min_w(0)))))))
       .when(Boolean(selected),el=>el.child(this.detail(selected,board,config,t)))
       .when(this.mode==="inbox",el=>el.child(this.inboxView(t)))
+      .when(this.mode==="catchup",el=>el.child(this.catchupView(board,config,fresh,t)))
       .when(!selected&&this.mode==="tasks",el=>el.child(v_flex().id("smartmate-task-list").px(12).pb(10).gap(6).flex_1().min_h(0).overflow_y_scrollbar()
         .children(visible.map(row=>v_flex().id("task-"+row.id).p(10).gap(6).flex_none().rounded(5).border_1().border_color(t.border).bg(t.chrome)
           .hover(item=>item.bg(t.hover)).cursor_pointer().accessibility_label("Task details: "+row.title)

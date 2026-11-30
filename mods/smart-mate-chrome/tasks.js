@@ -132,3 +132,20 @@ export function attentionSummary(fleet,runtime,config,seen={},now=Date.now()) {
   const previous=new Set(seen[sourceIdentity(config)]?.keys??[]);
   return {fresh:true,count:keys.length,unseen:keys.filter(key=>!previous.has(key)).length,keys};
 }
+
+export function reviewBaseline(board,now=Date.now()) {
+  return {at:now,rows:board.rows.map(row=>({id:row.id,title:row.title,group:row.group,attention:attentionKey(row)}))};
+}
+export function catchupChanges(board,baseline) {
+  if(!baseline)return [];
+  const before=new Map((baseline.rows??[]).map(row=>[row.id,row])),now=new Set(board.rows.map(row=>row.id));
+  const changes=[];
+  for(const row of board.rows){
+    const previous=before.get(row.id);
+    if(!previous)changes.push({id:row.id,title:row.title,kind:"New task"});
+    else if(previous.group!==row.group)changes.push({id:row.id,title:row.title,kind:row.group==="completed"?"Recorded complete":row.group==="attention"?"Needs attention":"Group changed: "+row.group.replaceAll("_"," ")});
+    else if(row.group==="attention"&&previous.attention!==attentionKey(row))changes.push({id:row.id,title:row.title,kind:"Attention updated"});
+  }
+  if(board.official&&!board.warnings.length)for(const row of before.values())if(!now.has(row.id))changes.push({id:row.id,title:row.title,kind:"No longer in inventory",removed:true});
+  return changes;
+}
