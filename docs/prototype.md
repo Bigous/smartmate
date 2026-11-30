@@ -1,82 +1,178 @@
-# Core/Desktop prototype
+# SmartMate laboratory
 
-**Status: initial P1 component, not a release.** The user selected Core/`hc` and
-Herdr Desktop as the target despite the temporary secondmate spawn limit (D012).
-P0 continuity remains open; that does not block isolated component development.
+**Status: working Windows laboratory; no production or three-client release.**
+Core/hc and Herdr Desktop are the target. The temporary secondmate spawn limit
+does not block implementation (D012). See the [execution report](execution-report.md).
 
-## Available code
+## Available behavior
 
-- [Owned layout](../layouts/smart-mate.json): a context bar, Herdr's shipped
-  Spaces/Agents navigation, one shipped tab controller, persistent terminal
-  area, and its Files/Changes panel targets. No Grand Fleet code or assets.
-- [Context panel](../mods/smart-mate-context/main.js): displays the selected
-  remote terminal's machine and live pane folder. The action invokes a local
-  VS Code executable with separate Remote SSH arguments.
-- [Target resolver](../mods/smart-mate-context/target.js): requires a selected
-  remote terminal, a ready machine, a matching pane/tab, an absolute Linux
-  folder, and an explicit machine-to-SSH-alias mapping. It refuses missing or
-  disconnected context and revalidates selection immediately before launch.
+- Original animated pixel-art ships/crew, workspace selection and reported
+  agent status; unknown activity remains static.
+- Remote Firstmate metadata board with home/task/session verification, bounded
+  polling, manual refresh, and stale-state guards.
+- Open the selected remote folder or a loaded file/line in local VS Code.
+- Small UTF-8 file editing with expected hashes, cooperating-writer locks,
+  source backups, and rejection of observed concurrent changes.
+- Git revision/status/diff summary and PR/check metadata through gh. Review
+  drafts bind to the inspected commit; an advanced branch is refused.
+- Task-bound Data/Artifacts records, a configured local DBX Desktop launcher,
+  hash-checked artifact previews, configured runbooks and executor health.
+- Explicit binary artifact publication/retrieval with SHA-256 and conflict
+  preservation; native files remain separate from previews.
+- Hash-recorded installation/update/removal that preserves unrelated files.
 
-This opens a **folder**, not yet a verified Firstmate task/worktree action.
-There is no Firstmate board adapter, file-at-line action, PR action, fleet
-artwork, database integration, or Craft adapter. Task/home labels and freshness
-need further integration; a pane's live folder can change independently of the
-task's original worktree.
+Actions share a compact tab row. Tasks, Files, Editor, Changes, Review, Data and
+Artifacts toggle focused right panels; VS Code is beside them. A small footer
+replaces the old context header. See [UX review](ux-review.md) for viewport and
+motion evidence. Drafts are cached privately across view reloads; clean Save/
+Discard controls are disabled. Motion can be disabled from the sidebar.
 
-## Isolated configuration
+The board reads metadata. It does not spawn, message, approve, close, or migrate
+Firstmate workers. A process with no agent report is unknown, not idle.
+The demonstration home is labeled **Validation fixture** and is fictional;
+it is not a running Firstmate coordinator.
 
-Keep personal mappings in a separate app home, never in the public layout.
-The committed layout has an empty mapping and cannot launch a remote editor
-until configured. Its context block accepts these props (fictional example):
+## Start the existing laboratory
 
-```json
-{
-  "sshHosts": { "executor-machine-name": "configured-ssh-alias" },
-  "launcher": "code"
-}
-```
+From the repository root on this Windows workstation:
 
-The mapping key is the actual Herdr machine name; the value is the client's
-configured SSH alias. The executable runs locally through `herdr.exec`, without
-an `on` target or a constructed shell command. Use a native VS Code executable
-path if `code` is not directly executable on that client. Windows batch launcher
-behavior and native executable argument handling still require functional
-validation. The remote executor does not need a VS Code client installation.
+    .\scripts\Start-SmartMate.ps1
 
-For laboratory staging, copy `layouts/smart-mate.json`, its SVG preview, and
-`mods/smart-mate-context/` into a new app home. Read that destination's generated
-AGENTS.md before changing it. Start Herdr with an explicit, unused `HC_SESSION`
-and `HERDR_APP_HOME`; this must not reuse or overwrite the daily configuration.
-Select the owned layout with `herdr-app do layout.switch --name smart-mate`,
-addressing that same app home. This is a manual lab procedure, not an installer.
-Adding executor machines and exercising actual editor launches are subsequent
-controlled checks; do not silently copy credentials or daily Core configuration.
+Or with an already prepared personal configuration:
 
-The session's private lab is `.local/herdr-app-lab`; its Core session is
-`smart-mate-lab`. No remote machine was added to that laboratory. The empty-state
-screen was captured at `.local/smart-mate-lab.png` and visually inspected. It
-contains no worker/task data. The running daily app was not switched. The owned
-laboratory window was closed after validation; its staged files remain for
-resumption.
+    node scripts/lab.mjs open
 
-## Evidence and remaining validation
+The ignored config.local.json contains actual mappings and launchers. Staged
+files are under .local/herdr-app-lab. The development-only sync command refreshes
+owned laboratory copies from the checkout; use the conflict-aware installer
+instead when preserving manual changes to installed copies.
 
-On Windows, Herdr Desktop 0.1.18 / Core 0.1.22:
+The laboratory has its own connection to the observed bigous-dev default Core
+and to a separate smartmate-validation remote session. The daily app's layout
+and connections were not reconfigured. The fictional demo shell remains
+available for manual testing.
 
-- Four Node test groups passed: separate arguments with Unicode and shell
-  metacharacters, disconnected/loading state, invalid/missing context, and
-  selection/folder changes before dispatch.
-- `herdr-app check mods/smart-mate-context` passed.
-- A separate app home loaded the layout with no reported errors; its empty
-  state was inspected in an exported native frame, including after lab restart.
+## New installation
 
-These checks do not validate the populated context bar, its button interaction,
-VS Code opening, keyboard access, file editing, remote reconnection, panel
-interaction, or macOS/Ubuntu behavior. V04 and V05 have **not run**. No
-V01–V20 scenario is complete. A zero launcher exit code is explicitly displayed
-as a launch request, not proof that the editor opened the correct host/folder.
+Start from [config.example.json](../config.example.json). Create an ignored
+personal configuration without overwriting an existing one. Set the app home,
+local session, SSH alias mapping, active Firstmate home and remote Core session.
+Herdr machine names and SSH aliases can differ. Use an executable local VS Code
+launcher; this Windows setup was exercised with the native Code.exe path.
+Do not put credentials in configuration or layout props.
 
-Run local resolver tests with `npm test` (Node 18+; no package dependencies), and
-recheck the native module after changes. Next, map a laboratory executor,
-populate real hc terminal context, verify the selected folder in VS Code, and
-exercise disconnection and context changes before adding fleet visuals.
+The configured client also needs Node 18+ for the detached launcher helper.
+It starts the editor outside the timed Core exec call, so a first editor launch
+is not terminated merely because its window remains open. A launch request
+still requires host/folder verification; it is not an assertion of editor success.
+
+The optional firstmateHomes array supplies another home for another machine
+alias. One home is selected per machine alias; use distinct aliases when homes
+need separate routing. A multi-home picker on one alias is not implemented.
+
+Install against a separate app home:
+
+    node scripts/install.mjs install .local/team-lab config.local.json
+
+The installer records owned-file hashes, permits repeat installation, refuses
+local changes/name clashes, rolls back copy failures and preserves unrelated
+files. The default daily Herdr home is refused. It does not install Herdr,
+launch a window, add machines, change keys, or start remote workers. Read the
+destination Herdr AGENTS.md before further customization.
+
+An explicitly requested daily installation can use the --allow-daily option.
+The default remains protected; the option does not bypass owned-file conflict
+checks. Use a separate personal configuration without laboratory fixtures.
+This workstation now has the owned package available in its daily app home;
+the existing main layout, settings, keys and terminal selection were preserved.
+Its private installation configuration is .local/daily-config.json.
+
+To select it in that window, cycle layouts with its configured shortcut or run:
+
+    herdr-app do layout.switch --name smart-mate
+
+To return to the original layout:
+
+    herdr-app do layout.switch --name main
+
+Ensure HERDR_APP_HOME addresses the intended window when using CLI commands;
+the laboratory and daily app are distinct instances.
+
+Set HERDR_APP_HOME to the installed directory and HC_SESSION to an unused local
+session before opening Herdr. With that same environment, select the layout
+and connect the explicitly chosen executor/session:
+
+    herdr-app do layout.switch --name smart-mate
+    hc machine add YOUR_SSH_ALIAS --name YOUR_MACHINE_NAME --session YOUR_REMOTE_SESSION
+
+An already running Core connection is distinct from a new isolated session.
+Do not pass installation/update flags to change the executor as a side effect.
+
+Switch away from the layout or close its lab window before removal:
+
+    node scripts/install.mjs remove .local/team-lab
+
+Removal first checks all owned hashes; modified copies are preserved. Generated
+declarations and other unowned app state may remain.
+
+## Editing and review
+
+The editor supports existing UTF-8 files up to 256 KiB inside the selected Linux
+worktree. Git internals, escape paths, binary data, stale hashes and saving after
+worker selection changes are refused. Backups and local review drafts live in
+the executor's .smartmate directory; keep it ignored in the product repository.
+
+The lock serializes SmartMate writers. External editors do not share that lock:
+hash/inode checks detect observed changes, but this is not a universal filesystem
+compare-and-swap or collaborative merge engine. Compare conflicting drafts
+explicitly; do not clear the expected hash to force a save.
+
+Filename opening with Unicode and spaces was observed. Line arguments were
+tested, but exact cursor position was not visually inspected because Windows
+Computer Use's helper was unavailable. Review publication is not implemented.
+
+## Data, artifacts and runbooks
+
+A remote .smartmate/context.json can record schema_version 1, machine, worktree,
+optional taskId, data and artifacts. Identity must match the selected task.
+The pilot also has a personal-configuration record. Database evidence identifies
+its execution host; a remote task does not imply DBX ran remotely.
+
+The Data section displays context and can open a configured local DBX Desktop.
+It does not execute SQL or alter MCP policy. Pilot queries/writes used DBX MCP
+against a new fictional SQLite file. Real targets/tenants/policies remain
+task-specific.
+
+Artifact records distinguish native/preview paths and SHA-256 values.
+Publication never replaces different existing bytes. Fetch refuses a mismatched
+hash or a different local working copy. The transfer limit is 4 MiB per file:
+
+    node scripts/artifacts.mjs publish MACHINE REMOTE_ROOT LOCAL_FILE RELATIVE_REMOTE_PATH
+    node scripts/artifacts.mjs fetch MACHINE REMOTE_ROOT RELATIVE_REMOTE_PATH LOCAL_FILE SHA256
+
+Only personal configuration defines runbook argv arrays under the bound
+taskContext. Remote manifests cannot supply executable commands. Arguments are
+passed separately, with the selected remote worktree as cwd. The demo command
+is Git status; no SmartComex build/test commands were invented.
+
+## Development checks
+
+    npm test
+    npm run build
+    herdr-app check mods/smart-mate-context
+    herdr-app check mods/smart-mate-chrome
+    herdr-app check mods/smart-mate-board
+    herdr-app check mods/smart-mate-fleet
+    herdr-app check mods/smart-mate-tools
+
+Node 18+ is required; there are no npm dependencies. Herdr confines imports to
+each module directory. The build copies the owned canonical resolver in
+src/context.js into the modules that need it. The sprite helpers and task
+adapter likewise have canonical sources in src/sprites.js and
+src/firstmate_snapshot.py. Edit canonical inputs and rebuild rather than
+maintaining divergent copies.
+
+The validate-* scripts require the private fictional fixture. Some intentionally
+advance its Git history; they are not general commands for a product checkout.
+Native module commands require a loaded/drawn panel. A minimized/unrendered
+copy may not register its commands until shown again.

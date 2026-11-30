@@ -1,15 +1,66 @@
 import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { focused, spaces, panes, machines, props, theme, exec, checking } from "herdr";
+import { focused, spaces, panes, machines, props, theme, exec, checking, nextCommand, shared, terminals, setShared, appHome, readTextFile, window } from "herdr";
 import { resolveTarget, sameTarget } from "./target.js";
 
 function currentTarget() {
-  return resolveTarget({ focus: focused(), spaces: spaces(), panes: panes(), machines: machines() }, props());
+  return resolveTarget({ focus: focused(), spaces: spaces(), panes: panes(), machines: machines(),
+    terminals: terminals(), snapshot: shared("smartmate.snapshot") }, props());
 }
 
 export default class SmartMateContext extends View {
   busy = false;
   message = "";
+  snapshotLoading=false;
+  nextRead=0;
+  sourceKey="";
+
+  source(){const config=props()??{}, machine=spaces().find(item=>item.id===focused()?.space)?.machine;
+    return [config.firstmate,...(config.firstmateHomes??[])].find(item=>item?.machine===machine)??config.firstmate;}
+
+  refresh(cx){
+    const config=this.source();if(!config||this.snapshotLoading)return;
+    this.sourceKey=`${config.machine}:${config.home}`;this.nextRead=Date.now()+10000;
+    if(machines().find(item=>item.name===config.machine)?.layout!=="ready"){
+      const previous=shared("smartmate.snapshot");
+      setShared("smartmate.snapshot",{...previous,error:"Executor disconnected",machine:config.machine,home:config.home});return;
+    }
+    this.snapshotLoading=true;setShared("smartmate.snapshotReading",this.sourceKey);
+    cx.spawn(async taskCx=>{
+      try{
+        const source=await readTextFile(`${appHome()}/mods/smart-mate-context/snapshot.py`);
+        if(!source)throw new Error("Task adapter is unavailable");
+        const result=await exec("python3",["-c",source,"--home",config.home],{on:config.machine,timeout:15000});
+        if(result.code!==0)throw new Error("Cannot read Firstmate metadata");
+        const snapshot=JSON.parse(result.stdout);
+        if(snapshot.schema_version!==1||snapshot.home!==config.home||!Array.isArray(snapshot.tasks))throw new Error("Unexpected task identity");
+        const current=this.source();if(current?.machine!==config.machine||current?.home!==config.home)return;
+        setShared("smartmate.snapshot",{...snapshot,machine:config.machine,receivedAt:Date.now()});
+      }catch(error){const current=this.source();if(current?.machine===config.machine&&current?.home===config.home){
+        setShared("smartmate.snapshot",{...shared("smartmate.snapshot"),machine:config.machine,home:config.home,error:error.message});
+      }}finally{this.snapshotLoading=false;setShared("smartmate.snapshotReading",null);taskCx.notify();}
+    });
+  }
+
+  init(_props, cx) {
+    if (checking()) return;
+    this.refresh(cx);
+    cx.timer.every(1000,timerCx=>{
+      const source=this.source(),key=`${source?.machine}:${source?.home}`;
+      if(window()?.visible!==false&&(key!==this.sourceKey||Date.now()>=this.nextRead))this.refresh(timerCx);
+    });
+    cx.spawn(async taskCx => {
+      for (;;) {
+        const command = await nextCommand();
+        if(command==="refresh")this.refresh(taskCx);
+        if (command === "open") {
+          const displayed=shared("smartmate.editorRequest");setShared("smartmate.editorRequest",null);
+          try { await this.open(displayed??currentTarget(), taskCx); }
+          catch (error) { this.message = error.message; taskCx.notify(); }
+        }
+      }
+    });
+  }
 
   async open(displayed, cx) {
     if (checking() || this.busy) return;
@@ -20,7 +71,7 @@ export default class SmartMateContext extends View {
       const latest = currentTarget();
       if (!sameTarget(displayed, latest)) throw new Error("Worker context changed; review the folder and try again.");
       // Omit 'on': the editor runs on the client, its folder stays remote.
-      const result = await exec(latest.command, latest.args, { timeout: 15000 });
+      const result = await exec("node", [`${appHome()}/mods/smart-mate-context/launch-code.mjs`, latest.command, ...latest.args], { timeout: 15000 });
       this.message = result.code === 0
         ? "VS Code launch requested; verify the host and folder in the editor."
         : `VS Code launcher exited with code ${result.code}.`;
@@ -37,20 +88,11 @@ export default class SmartMateContext extends View {
     let target;
     let unavailable;
     try { target = currentTarget(); } catch (error) { unavailable = error.message; }
-    return div().size_full().p(12).bg(t.chrome).text_color(t.foreground)
-      .child(h_flex().gap(12).items_center()
-        .child(div().text_size(15).child("Smart Mate"))
-        .child(div().text_size(12).text_color(t.muted).child(target
-          ? `${target.machine} · ${target.terminal}` : "Remote worker context"))
-        .child(div().flex_1())
-        .when(Boolean(target) && !this.busy, el => el.child(
-          div().id("smart-mate-open-code").px(12).py(6).rounded(5)
-            .bg(t.solid).text_color(t.solid_foreground)
-            .on_click((_event, cx) => { cx.spawn(async taskCx => this.open(target, taskCx)); })
-            .child("Open folder in VS Code"))))
-      .child(div().mt(6).text_size(12).text_color(t.muted)
-        .child(target ? `${target.alias}: ${target.folder}` : unavailable))
-      .child(div().mt(4).text_size(11).text_color(t.muted).child(this.message
-        || "Core / hc · editor opens on this client through Remote SSH"));
+    return h_flex().size_full().min_w(0).px(10).gap(8).items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(10).text_color(t.muted)
+      .child(div().size(5).rounded(3).bg(target?t.idle:t.dim))
+      .child(div().flex_none().child(target?.alias??"No remote worker"))
+      .child(div().flex_1().min_w(0).truncate().tooltip(this.message||target?.folder||unavailable||"")
+        .child(this.message||target?.folder||unavailable||"Select a worker"))
+      .when(Boolean(target?.taskId),el=>el.child(div().max_w(180).truncate().tooltip(target.taskId).child(target.taskId)));
   }
 }

@@ -1,0 +1,11 @@
+{
+  "place": "none",
+  "palette": [
+    { "title": "SmartMate: Tasks", "command": "smart-mate-chrome.tasks" },
+    { "title": "SmartMate: Editor", "command": "smart-mate-chrome.edit" },
+    { "title": "SmartMate: Review", "command": "smart-mate-chrome.review" },
+    { "title": "SmartMate: Data", "command": "smart-mate-chrome.data" },
+    { "title": "SmartMate: Artifacts", "command": "smart-mate-chrome.artifacts" },
+    { "title": "SmartMate: Toggle reduced motion", "command": "smart-mate-chrome.motion" }
+  ]
+}

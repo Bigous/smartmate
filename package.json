@@ -1,6 +1,10 @@
 {
   "name": "smart-mate",
   "private": true,
+  "engines": { "node": ">=18" },
   "type": "module",
-  "scripts": { "test": "node --test tests/target.test.js" }
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && node --test tests/target.test.js tests/board.test.js tests/install.test.js tests/launch.test.js tests/layout.test.js"
+  }
 }

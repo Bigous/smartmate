@@ -1,1 +1,1 @@
-{ "place": "none" }
+{ "place": "none", "palette": [{ "title": "SmartMate: Open worktree in VS Code", "command": "smart-mate-context.open" }] }

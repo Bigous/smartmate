@@ -1,0 +1,14 @@
+{
+  "appHome": ".local/herdr-app-lab",
+  "session": "smart-mate-lab",
+  "launcher": "code",
+  "reducedMotion": false,
+  "sshHosts": { "development-server": "configured-ssh-alias" },
+  "firstmate": {
+    "machine": "development-server",
+    "home": "/absolute/path/to/active/firstmate",
+    "session": "default"
+  },
+  "firstmateHomes": [],
+  "taskContext": null
+}

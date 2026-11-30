@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveTarget, sameTarget } from "../mods/smart-mate-context/target.js";
+import { resolveTarget, sameTarget, fileAction, argumentChunks } from "../src/context.js";
 
 function fixture() {
   return {
@@ -51,4 +51,35 @@ test("requires revalidation after folder, machine or selection changes", () => {
   assert.equal(sameTarget(before, resolveTarget(model, config)), false);
   assert.equal(sameTarget(before, { ...before, terminal: "remote/t2" }), false);
   assert.equal(sameTarget(before, { ...before, machine: "another" }), false);
+  assert.equal(sameTarget(before, { ...before, home: "/different/firstmate-home" }), false);
+});
+
+test("binds Firstmate terminals to a fresh verified home, session and worktree", () => {
+  const model = fixture();
+  model.terminals = [{ address: "remote/t1", labels: { "firstmate.task": "fm-demo", "firstmate.home": "home-tag" } }];
+  model.snapshot = { machine: "executor", home: "/srv/firstmate", home_tag: "home-tag", receivedAt: Date.now(),
+    tasks: [{ id: "demo", terminal: "t1", verified: true, session: "default", worktree: "/srv/worktree", worktree_exists: true }] };
+  // The address in a snapshot is qualified by its configured machine name.
+  model.focus.terminal = "executor/t1"; model.panes[0].terminal = "executor/t1"; model.terminals[0].address = "executor/t1";
+  const configured = { ...config, firstmate: { machine: "executor", home: "/srv/firstmate", session: "default" } };
+  assert.equal(resolveTarget(model, configured).taskId, "demo");
+  model.panes[0].cwd = "/srv/worktree/subfolder";
+  assert.equal(resolveTarget(model, configured).folder, "/srv/worktree");
+  model.snapshot.receivedAt = Date.now() - 25000;
+  assert.throws(() => resolveTarget(model, configured), /Refresh/);
+  model.snapshot.receivedAt = Date.now(); model.terminals[0].labels["firstmate.home"] = "other-home";
+  assert.throws(() => resolveTarget(model, configured), /identity/);
+});
+
+test("file locations preserve Unicode and reject traversal or invalid line numbers", () => {
+  const target = resolveTarget(fixture(), config);
+  const file = target.folder + "/notes/ação sample.txt";
+  assert.equal(fileAction(target, file, 2, 3).args.at(-1), file + ":2:3");
+  assert.throws(() => fileAction(target, target.folder + "/../other.txt"), /inside/);
+  assert.throws(() => fileAction(target, file, 0), /valid line/);
+  assert.throws(() => fileAction(target, file, NaN), /valid line/);
+  const text = "a".repeat(8191) + "🚢" + "ç".repeat(50000);
+  const chunks = argumentChunks(text);
+  assert.equal(chunks.join(""), text);
+  assert.ok(chunks.every(chunk => Buffer.byteLength(chunk) < 65536));
 });

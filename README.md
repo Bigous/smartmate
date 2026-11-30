@@ -1,10 +1,10 @@
-# Smart Mate (`smart-mate`)
+# SmartMate (`smart-mate`)
 
 A visual workspace for developing and improving **SmartComex.io**, bringing Herdr, Firstmate, VS Code, DBX, and the Craft applications into a workflow accessible from Windows, macOS, and Ubuntu.
 
 The project aims to provide an independently implemented, Grand Fleet-inspired interface: workspaces represented as fleets and agents as characters, with direct access to each task's code, database work, pull requests, and artifacts. This repository owns the layout and its visual behavior; Grand Fleet is a design reference, not a fork or runtime dependency.
 
-**Current status: partial P0 inventory and an initial Core/Desktop prototype.** A read-only executor probe has been run over SSH; see the [observed environment](docs/inventory.md). An owned layout and a context panel with a VS Code folder action are implemented; resolver tests and an isolated Windows empty-state rendering passed. The populated action and remote editor opening remain untested. See [prototype setup and evidence](docs/prototype.md). There is no installer or validated release for any operating system; the broader features below remain planned.
+**Current status: working Windows laboratory, with partial roadmap acceptance.** A compact owned toolbar, original animated pixel-art fleet/crew and focused task panels have been independently reviewed at large and physical 1280×800 viewports. Verified context, VS Code actions, editing, Git/review drafts and Data/Artifacts records are available. Eleven test groups passed on Windows/Debian and five native modules passed checks. See [UX evidence](docs/ux-review.md) and the [execution report](docs/execution-report.md) for limits: this is not a production or three-platform release.
 
 ## How the workspace should work
 
@@ -54,7 +54,7 @@ To continue the project in another agent session, read [AGENTS.md](AGENTS.md) an
 
 ## Installation and contribution
 
-There is no automated installer. The [prototype guide](docs/prototype.md) describes manual isolated staging and configuration. Opening the same real remote worktree in Herdr and VS Code remains an unvalidated milestone. Consult the [roadmap](docs/roadmap.md) before installing components.
+The [laboratory guide](docs/prototype.md) covers personal configuration, startup, installation and removal. The installer targets a separate app home and refuses owned-file conflicts; it does not change the executor or existing workers. Start from [config.example.json](config.example.json). Run `npm test` for the dependency-free checks. Consult the [roadmap](docs/roadmap.md) and evidence before treating a capability as validated on another platform.
 
 Changes must preserve the working environment and record what was actually validated. The visual implementation and artwork will be created for this project. Reference projects retain their own licenses; visual inspiration does not imply copying their code or assets. This repository has not yet chosen a license for its own content.
 

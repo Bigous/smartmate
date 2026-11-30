@@ -41,6 +41,10 @@ Keep presentation separate from task identity and remote transport so visual cha
 4. Check focus, terminal input, disconnected state, and reduced motion on all three client systems.
 5. Refine the artwork after the remote MVP and basic interaction pass validation.
 
-An initial functional layout and context bar now exist; see the
-[prototype](prototype.md). No fleet/character component or artwork has been
-implemented. This document records the selected visual direction and next work.
+The requested animated pixel-art style now uses original maritime ships/crew.
+One compact owned toolbar and focused panels preserve terminal space. Native
+loops animate scenery and observed activity; unknown activity stays static.
+The local Motion setting stops the loops. Independent review approved large
+and 1280×800 captures within screenshot scope; see [UX review](ux-review.md).
+Full keyboard/accessibility/platform acceptance and final art direction remain
+open. No Grand Fleet code/sprites or One Piece assets were copied.

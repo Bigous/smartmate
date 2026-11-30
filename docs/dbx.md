@@ -2,6 +2,12 @@
 
 ## Requirement and discovery
 
+The initial planning baseline below is supplemented by the
+[execution report](execution-report.md): Windows DBX Desktop was observed and a
+new fictional local SQLite connection passed schema/read/controlled-update/
+verification calls through MCP. This does not select production topology or
+validate remote DBX deployment, other engines, tenants or global policy.
+
 The user already uses [DBX](https://github.com/t8y2/dbx) for database analysis and script execution. The location of DBX, connections, and credentials has not been confirmed: client, Firstmate server, or Web instance. No databases were accessed while preparing this documentation.
 
 Upstream offers Desktop, CLI, MCP, and Web/Docker. These components have separate installation steps and requirements. Installing DBX Desktop does not automatically install the MCP executable.

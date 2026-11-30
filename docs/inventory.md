@@ -1,5 +1,9 @@
 # P0 inventory — 2026-11-29
 
+This is the initial metadata snapshot, before the autonomous implementation run.
+See the [execution report](execution-report.md) for later runtime/fixture checks
+and the [handoff](handoff.md) for the current starting point.
+
 **Status: partial, validated metadata only.** This inventory does not complete P0
 or demonstrate a working remote integration. The separate
 [prototype guide](prototype.md) records subsequent implementation. Personal paths, addresses, terminal

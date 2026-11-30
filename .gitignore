@@ -11,6 +11,7 @@ config.local.*
 # Runtime state and private artifacts
 .runtime/
 .local/
+.smartmate/
 artifacts/private/
 logs/
 *.log

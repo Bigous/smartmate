@@ -1,0 +1,22 @@
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { resolve, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildPixelArt } from "./build-pixel-art.mjs";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+export function build() {
+  buildPixelArt();
+  const source = "// Generated from src/context.js by scripts/build.mjs.\n" + readFileSync(join(root, "src/context.js"), "utf8");
+  for (const mod of ["smart-mate-context", "smart-mate-tools", "smart-mate-chrome"]) {
+    mkdirSync(join(root,"mods",mod),{recursive:true});
+    writeFileSync(join(root, "mods", mod, "target.js"), source);
+    writeFileSync(join(root, "mods", mod, "launch-code.mjs"), readFileSync(join(root, "src/launch-code.mjs")));
+  }
+  for(const mod of ["smart-mate-fleet","smart-mate-board"]) {
+    writeFileSync(join(root,"mods",mod,"sprites.js"),"// Generated from src/sprites.js.\n"+readFileSync(join(root,"src/sprites.js"),"utf8"));
+  }
+  for(const mod of ["smart-mate-context","smart-mate-board"]) {
+    writeFileSync(join(root,"mods",mod,"snapshot.py"),"# Generated from src/firstmate_snapshot.py.\n"+readFileSync(join(root,"src/firstmate_snapshot.py"),"utf8"));
+  }
+}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) build();

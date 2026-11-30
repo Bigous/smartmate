@@ -1,0 +1,3 @@
+{ "place": "none", "focusable": true,
+  "palette": [{ "title": "SmartMate: Focus panel input", "command": "smart-mate-tools.focus" }]
+}

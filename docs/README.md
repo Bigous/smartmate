@@ -1,12 +1,14 @@
 # Workspace documentation
 
-Initial baseline: **2026-11-29**. Status: **partial P0 inventory and an initial P1 laboratory prototype; daily configuration unchanged**.
+Initial baseline: **2026-11-29**. Status: **populated Windows laboratory and isolated pilots; roadmap acceptance remains partial; SmartMate is also installed beside the daily main layout**. See the handoff for the later daily installation and its preservation checks.
 
 | Document | Contents |
 | --- | --- |
 | [Session handoff](handoff.md) | Current project state and instructions for resuming after the folder rename. |
 | [P0 inventory](inventory.md) | Observed metadata, repeatable read-only probe, compatibility findings, and remaining continuity evidence. |
 | [Core/Desktop prototype](prototype.md) | Owned layout, VS Code folder action, isolated configuration, tests, and functional limits. |
+| [Execution report](execution-report.md) | Autonomous implementation results, fixture evidence, failures, and remaining acceptance work. |
+| [UX review](ux-review.md) | Compact controls, animated original pixel art, independent review and physical viewport evidence. |
 | [Architecture](architecture.md) | Persistent server, clients, task identity, state, and transports. |
 | [Integrations and ideas](integrations.md) | Project comparison, visual composition, and prioritized opportunities. |
 | [Visual design](visual-design.md) | Independent fleet/character presentation inspired by Grand Fleet. |

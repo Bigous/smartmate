@@ -11,50 +11,52 @@
 - [x] Confirm an independent layout and visual implementation, with Grand Fleet as inspiration only.
 - [x] Record the `smart-mate` project name and save a portable session handoff.
 
-An owned layout and context panel have been staged in a private laboratory app
-home, with no daily installation. P0 has partial metadata evidence and P1 has
-component/empty-state checks; the exit criteria below remain open. The user
-confirmed Core/`hc` and Desktop as the target (D012), accepting the temporary
-secondmate spawn limit so isolated implementation can proceed.
+The populated Windows laboratory and isolated pilots now span parts of P0–P6.
+See the [execution report](execution-report.md) for scoped evidence; none of the
+complete three-client exit criteria is implied by component checkmarks. The
+daily main layout, settings and keys were preserved when SmartMate was later
+installed beside it with explicit opt-in. Core/hc and Desktop are the target
+(D012); the current secondmate limit does not block implementation.
 
 ## P0 — Inventory and continuity proof
 
 - [x] Confirm the renamed workspace and perform initial read-only local/SSH metadata discovery; add and run a repeatable executor probe. See [inventory](inventory.md).
-- [x] Reconcile an existing hc task's recorded terminal/session/worktree with a live Core record and worker process; retain private evidence outside Git. Home-label derivation and Desktop selection are still pending.
-- [ ] Identify versions, backend, active home, Core session, secondmates, and supervision on the executor.
+- [x] Reconcile an initially observed hc task's terminal/session/worktree with its process; later verify home labels and Desktop selection in the isolated fixture. Real coordinator spawning remains pending.
+- [x] Observe versions, backend, process-referenced home, Core session and supervision for the current account; retain the user-confirmed secondmate limitation. Recheck before future operational changes.
 - [ ] Define accounts/homes per person and ownership rules for shared tasks.
 - [ ] Inventory DBX per host, engines, and policy; inventory Craft per app/version/mode.
 - [ ] Record versions/CPUs for all three clients.
-- [ ] Validate a test worker and its progress after disconnecting one client and opening another.
+- [x] Recover an advancing fixture worker through two independent local Core clients after closing/removing client A's fixture connection. Both clients were on Windows; physical machine switching remains pending.
 
 **Exit criterion:** observed topology and a recoverable real worker without restarting existing tasks. If the current runtime cannot project workers into Desktop, record the limitation and choose an isolated transition before adding visuals.
 
 ## P1 — Remote MVP with VS Code
 
 - [x] Create a laboratory app home and a minimal custom layout; inspect its empty-state frame on Windows.
-- [x] Implement a native folder action with explicit SSH mapping, separate launcher arguments, unavailable-state guards, and selection revalidation. Resolver tests and native module check passed; populated UI and editor launch remain untested.
-- [ ] Resolve task, machine, and remote worktree context.
-- [ ] Add actions to open worktrees/files in VS Code Remote SSH.
+- [x] Implement a native folder action with explicit SSH mapping, separate arguments, unavailable-state guards and revalidation. Populated context and the editor command path were exercised on Windows.
+- [x] Resolve hc task/home/session/worktree identity against real Core labels in an explicit fixture; preserve distinct source homes per machine alias.
+- [x] Implement and exercise Remote SSH folder opening and Unicode/spaced filename opening. Exact cursor positioning and other clients remain unverified.
 - [ ] Expose access to the PR and worker terminal.
-- [ ] Display disconnected/stale status correctly.
+- [x] Hide remote actions on fixture-machine removal and recover the same identity after reconnect; unit-check stale/cross-home dispatch refusal. Actual VPN interruption remains untested.
 
 **Exit criterion:** the same task and checkout are accessible in Herdr and VS Code on all three operating systems. A complete internal editor is not required to finish this phase.
 
 ## P2 — Visuals and board
 
-- [ ] Define the project's own fleet/character design and create original prototype assets.
-- [ ] Implement visual components against the selected Herdr version's supported APIs, without Grand Fleet modules or its installer.
-- [ ] Select a tab/panel controller and integrate commands without duplication.
-- [ ] Adapt Firstmate board reads and actions to the remote executor.
+- [x] Create original pixel-art ships/crew, native activity/ambient animation and a local motion toggle. Final art direction remains open.
+- [x] Implement owned native fleet/board components against the installed APIs, with no Grand Fleet code or assets.
+- [x] Implement one compact owned tab/panel controller, combining task/code/review/data/artifact actions beside Files/Changes and VS Code.
+- [x] Read bounded remote metadata and focus verified hc workers; no coordination-changing actions are implemented.
 - [ ] Implement agent/worker selection and decisions with stable identity.
 - [ ] Validate contrast, reduced motion, keyboard behavior, and small windows.
+- [x] Independently review large and physical 1280×800 captures, native motion/reduced-motion frame differences and responsive sidebar behavior. Full keyboard/theme/platform acceptance remains above.
 
 **Exit criterion:** independently implemented visuals reflect real status without changing coordination or losing sessions. Installation and operation require no Grand Fleet checkout, fork, or release.
 
 ## P3 — Files, Git, and review
 
-- [ ] Choose file/editor/search/diff modules and record dependencies.
-- [ ] Validate reading and editing in the remote worktree, including concurrent changes.
+- [x] Combine shipped Files/Changes views with an owned small-file editor and dependency-free adapters. Complete search/navigation expansion remains open.
+- [x] Inspect native remote file loading; exercise save/read/backups, stale-content rejection and path confinement through the backend. Full manual typing and simultaneous external-writer testing remain pending.
 - [ ] Read PRs, checks, and threads with the appropriate identity.
 - [ ] Prepare feedback bound to the commit and correct agent.
 - [ ] Validate review publication through VS Code; decide later whether to extend the internal workflow.
@@ -64,10 +66,11 @@ secondmate spawn limit so isolated implementation can proceed.
 ## P4 — DBX and Craft
 
 - [ ] Choose DBX topology based on observed capabilities and connectivity.
-- [ ] Run a read-only pilot against an authorized fixture; then test a controlled script against the defined test target.
-- [ ] Associate SQL, target, result, and verification with the task.
-- [ ] Select one working Craft application for a create/save/export/review pilot.
-- [ ] Define an artifact manifest and transfers with conflict detection.
+- [x] Run schema/read/transactional-update/verification calls through DBX MCP against a new fictional local SQLite fixture.
+- [x] Attach the fixture engine/profile/executor, executed SQL hash, outcome and verification summary to the task's private remote receipt.
+- [x] Exercise VectorCraft native save/open/export locally and in a separate confined Debian MCP session; inspect the preview and resolve the pilot's font mismatch.
+- [x] Define task-bound attachment records and revisioned binary transfers with SHA-256, idempotence and local/remote conflict preservation.
+- [x] Retrieve native source and preview through independent client B with matching hashes. Real cross-computer DBX/Craft deployment remains below.
 - [ ] Retrieve DBX/Craft results from another client without the original client remaining open.
 
 **Exit criterion:** a task with traceable code, analysis, and artifacts. Expand validation per engine and application without generalizing from the pilot.
@@ -77,22 +80,27 @@ secondmate spawn limit so isolated implementation can proceed.
 - [ ] Application preview per worktree with a configured tunnel/route.
 - [ ] Build/test/diagnostic runbooks based on the actual repositories.
 - [ ] Private notifications, request queue, and decision center.
-- [ ] Executor health and CI/runner metrics where needed.
-- [ ] Select a package, pinning, and conflict-aware update mechanism.
+- [x] Add on-demand executor load/disk metadata. CI/runner metrics remain unimplemented.
+- [x] Implement content-hash-recorded local packaging/update/removal with conflict refusal and file-copy rollback; test on Windows and Debian.
+- [x] Add personally configured argv runbooks scoped to the selected machine/worktree. Actual SmartComex build/test commands remain to be supplied.
 
 **Exit criterion:** reduce manual context switching through actions the team actually uses.
 
 ## P6 — Distribution
 
-- [ ] Idempotent installation, separate personal configuration, and verifiable removal.
+- [x] Exercise repeat install/removal and preservation/refusal behavior on Windows/Debian at the filesystem level. GUI lifecycle remains pending.
 - [ ] Acceptance matrix completed on Windows, macOS, and Ubuntu.
 - [ ] Update recovery and return to the previous layout.
-- [x] Project name selected: Smart Mate (`smart-mate`).
+- [x] Project name selected: SmartMate (`smart-mate`).
 - [ ] Artwork/licenses/attributions selected.
-- [ ] README updated with available features, requirements, and actual limitations.
+- [x] README and handoff updated with available behavior and actual validation limits.
 
 **Exit criterion:** a reproducible release. Committing, pushing, and publishing remain separate actions as requested by the user.
 
 ## Recommended next step
 
-Continue the [prototype](prototype.md) with laboratory remote terminal context and a real VS Code folder-opening check. Complete home-label verification and controlled continuity from the [inventory findings](inventory.md). The current secondmate limit does not block this hc/Desktop implementation. DBX and Craft will use the same task and executor identity.
+Use the [populated laboratory](prototype.md) for manual interaction checks, then
+complete the other client platforms, real coordination/multiuser policy, selected
+PR publication and task-specific database/Craft deployment. The
+[execution report](execution-report.md) lists concrete remaining scenarios and
+records why the entire roadmap is not yet complete.

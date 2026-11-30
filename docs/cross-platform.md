@@ -11,9 +11,10 @@
 
 The Windows client was inventoried as Windows 11 Pro build 26300, x64, with an
 Intel Core i9-14900HX; see [inventory](inventory.md). The other clients' CPU
-architectures and OS versions remain unknown. The custom layout has not been
-validated on any platform. One shared plan must support all three, with explicit
-local adaptations.
+architectures and OS versions remain unknown. One shared plan must support all three, with explicit
+local adaptations. The Windows laboratory now has scoped runtime evidence;
+full client acceptance has not completed on any platform. Debian server tests
+and Craft export validation do not substitute for Ubuntu client acceptance.
 
 ## Common foundation
 
@@ -50,15 +51,15 @@ Do not combine every reference layout's dependencies into one mandatory list. Sp
 
 | Workflow | Windows | macOS | Ubuntu |
 | --- | --- | --- | --- |
-| Load layout without errors | Pending | Pending | Pending |
-| View and control remote workers | Pending | Pending | Pending |
-| Resume after switching clients | Pending | Pending | Pending |
-| Open the same worktree in VS Code | Pending | Pending | Pending |
-| Navigate remote files and diffs | Pending | Pending | Pending |
+| Load layout without errors | Laboratory checked | Pending | Pending |
+| View and control remote workers | Read/focus fixture checked | Pending | Pending |
+| Resume after switching clients | Two sessions on one Windows machine | Pending | Pending |
+| Open the same worktree in VS Code | Command path and exact workspace checked | Pending | Pending |
+| Navigate remote files and diffs | Native read/diff; edit backend checked | Pending | Pending |
 | Review PR and publish feedback | Pending | Pending | Pending |
-| Access DBX at the selected destination | Pending | Pending | Pending |
-| View and retrieve Craft artifacts | Pending | Pending | Pending |
+| Access DBX at the selected destination | Fictional local SQLite MCP pilot | Pending | Pending |
+| View and retrieve Craft artifacts | Windows/Debian VectorCraft fixture pilot | Pending | Pending |
 | Shortcuts, text entry, and clipboard | Pending | Pending | Pending |
-| Update and remove while preserving configuration | Pending | Pending | Pending |
+| Update and remove while preserving configuration | Installer filesystem checks | Pending | Pending |
 
 Test the server separately for persistence, concurrency, processes, disk, and recovery. Testing an Ubuntu client does not validate an Ubuntu server runtime, or vice versa.

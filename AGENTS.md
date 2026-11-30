@@ -2,7 +2,7 @@
 
 ## Project identity and session handoff
 
-The project is **Smart Mate**, with repository/folder name `smart-mate`. The resumed session confirmed the folder rename. Discover the current workspace root instead of hardcoding its previous path. `FlitCatz/herdr-firstmate` in research links is a separate external project and must not be renamed.
+The project is **SmartMate**, with repository/folder name `smart-mate`. The resumed session confirmed the folder rename. Discover the current workspace root instead of hardcoding its previous path. `FlitCatz/herdr-firstmate` in research links is a separate external project and must not be renamed.
 
 Read `docs/handoff.md` first when resuming. It records the last session's state, confirmed decisions, remaining work, and verification boundaries.
 
@@ -37,10 +37,24 @@ Maintain all repository content in **English**, including README files, document
 During the resumed session on 2026-11-29, the user confirmed that Core/`hc` and
 Herdr Desktop are the target architecture. The user currently has a secondmate
 and knows hc cannot spawn secondmates yet; this temporary limit must not block
-Smart Mate implementation. Design new integrations for hc/Desktop, retain the
+SmartMate implementation. Design new integrations for hc/Desktop, retain the
 compatibility caveat, and do not migrate or restart existing workers. Repository
 implementation and an isolated local prototype have now begun; consult the
 handoff and inventory instead of treating the historical baseline as current.
+
+The user subsequently requested autonomous execution while away. Implementation
+now includes a populated Windows lab, isolated remote worker/recovery tests,
+editing/review backends, fixture DBX/Craft pilots and a hash-recorded installer.
+Read docs/execution-report.md for actual acceptance boundaries. This broad
+request does not identify a production SQL target/tenant, a PR publication
+fixture, a notification destination, or a license; do not guess those values.
+The canonical context resolver is src/context.js; scripts/build.mjs creates
+self-contained owned copies because Herdr refuses sibling-module imports.
+The user requested compact actions beside Files/Changes, original animated
+pixel art and screenshot-driven iteration with another agent reviewing. Read
+docs/ux-review.md. Keep one owned toolbar/controller and avoid restoring the
+tall context header. src/sprites.js and src/firstmate_snapshot.py are canonical
+build inputs too. Task polling must not depend on task-panel visibility.
 
 At the original documentation baseline on 2026-11-29, only documentation and Git housekeeping files existed, with no implemented integration. That baseline is superseded by the resumed-session handoff. The original analysis observed Windows Herdr 0.1.18, Core 0.1.22, and VS Code extensions for PRs, Remote SSH, and WSL; consult the inventory for current observations and their limits.
 

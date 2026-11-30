@@ -2,6 +2,12 @@
 
 ## Role in the workspace
 
+The [execution report](execution-report.md) adds one validated pilot: original
+VectorCraft source creation/save/export/reopen on Windows, followed by native
+file open/inspection/export in a separate root-confined Debian MCP process.
+Revision r2 used bundled fonts and produced identical PNG bytes on both hosts.
+Do not generalize this result to the other applications or client GUIs below.
+
 The user confirmed that Craft applications and their MCPs are used on this workstation and in the Firstmate environments. They are part of the workspace's core scope alongside code and database work.
 
 The namespaces below were identified in this session's tool list. This establishes interface exposure in this session, not each application's functionality, version, presence on other hosts, or headless support across three operating systems. No editing/rendering operation was performed to prepare this document.

@@ -18,7 +18,7 @@ Use Herdr's supported APIs and create original visual behavior and artwork. Eval
 
 ## D004 — VS Code through Remote SSH
 
-**Status: recommended proposal.** Open the same remote worktree in a full editor. Internal Herdr editing is complementary. Opening a file/PR must preserve the selected worker's context.
+**Status: implementation choice, Windows fixture checked.** Open the same remote worktree in a full editor. The native command handler opened the exact remote folder and a Unicode/spaced filename. Other clients and cursor position remain unverified. Internal Herdr editing is complementary. Opening a file/PR must preserve the selected worker's context.
 
 ## D005 — DBX as a core integration
 
@@ -34,11 +34,11 @@ Use Herdr's supported APIs and create original visual behavior and artwork. Eval
 
 ## D008 — Isolated, reproducible installation
 
-**Status: recommended proposal.** Test in a separate app home, pin dependency revisions, and preserve the daily environment. Define installation/removal and updates before distributing to the team. Evaluate herdr-pkg without making it mandatory now.
+**Status: implemented at laboratory/package level.** Use a separate app home and preserve the daily environment. The owned Node installer records content hashes, refuses modified files and supports removal; repeat/conflict checks passed on Windows and Debian. Full GUI/platform lifecycle remains pending. No herdr-pkg dependency was added.
 
 ## D009 — Publication and visual identity
 
-**Status: direction confirmed; design details pending.** Create this project's own visual implementation and artwork, with Grand Fleet as inspiration. The README will publicly describe actual behavior. The project name is Smart Mate (`smart-mate`); its license, character style, and final artwork have not been chosen. Separate code licensing from rights to characters and assets.
+**Status: direction confirmed; design details pending.** Create this project's own visual implementation and artwork, with Grand Fleet as inspiration. The README will publicly describe actual behavior. The project name is SmartMate (`smart-mate`); its license, character style, and final artwork have not been chosen. Separate code licensing from rights to characters and assets.
 
 ## D010 — English repository content
 
@@ -46,19 +46,39 @@ Use Herdr's supported APIs and create original visual behavior and artwork. Eval
 
 ## D011 — Project name and portable session context
 
-**Status: confirmed decision.** The project is Smart Mate, with repository/folder name `smart-mate`. The user will rename the current folder and open a new session. Keep repository links relative, discover the actual workspace root, and retain a versioned handoff so the next session does not depend on this conversation. External `herdr-firstmate` reference URLs retain their original names.
+**Status: confirmed decision; folder rename completed.** The project is SmartMate, with repository/folder name `smart-mate`. Keep repository links relative, discover the actual workspace root, and retain a versioned handoff so the next session does not depend on this conversation. External `herdr-firstmate` reference URLs retain their original names.
 
 ## D012 — Core/Desktop as the implementation target
 
-**Status: user-confirmed on 2026-11-29, resumed session.** Build Smart Mate for
+**Status: user-confirmed on 2026-11-29, resumed session.** Build SmartMate for
 Core/`hc` and Herdr Desktop. The user currently has a secondmate and knows the
 installed hc adapter cannot spawn secondmates yet, but expects upstream support
 and intends to use hc/Desktop exclusively. This expectation is not a delivered
-upstream capability. Do not block isolated Smart Mate implementation on that
+upstream capability. Do not block isolated SmartMate implementation on that
 limit or implement a parallel TUI adapter. Existing TUI tasks remain untouched;
 no migration or backend change is implied.
 
-## Open inventory questions
+## D013 — SmartMate display name
+
+**Status: user-confirmed on 2026-11-29.** Use **SmartMate**, without a space,
+as the project and interface display name, consistent with SmartComex.
+The repository/folder name and technical identifiers remain `smart-mate`.
+
+## D014 — Compact pixel-art workspace
+
+**Status: user-requested; independently reviewed prototype.** Put actions beside
+Files/Changes in one compact owned controller, replace the tall context header
+with a small footer, and use original animated pixel art. Keep unknown activity
+static, provide reduced motion, and keep editing/review/data/artifact panels
+focused. The [UX review](ux-review.md) records large/1280×800 evidence and the
+read-only reviewer's approval scope. No Grand Fleet implementation or One Piece
+assets are part of this implementation.
+
+## Remaining inventory questions
+
+The [execution report](execution-report.md) supplements the initial inventory
+with isolated Core recovery, editing/review backends and DBX/Craft fixture
+results. These do not settle real team ownership or production deployment.
 
 The [P0 inventory](inventory.md) narrows several questions below: one observed
 home explicitly selects `hc`, the remote Core is 0.1.22, and supervision metadata

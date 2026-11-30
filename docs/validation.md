@@ -2,15 +2,16 @@
 
 ## Current status
 
-The repository contains documentation, a read-only executor inventory probe,
-and an initial native layout/context panel.
-The probe was executed through batch SSH and its JSON parsed successfully; the
-raw output is in ignored private storage. See [inventory](inventory.md) for the
-metadata evidence and limits. Four resolver test groups and the native module
-check passed; an isolated app loaded the owned layout and its empty state was
-visually inspected. See [prototype evidence](prototype.md). No V01–V20 scenario
-has completed, no SQL/Craft operation was performed, and the daily layout was
-not changed. MCP discovery does not constitute functional testing of every tool.
+The [execution report](execution-report.md) and [UX review](ux-review.md) record
+current coverage. Eleven test groups passed on Windows/Debian; all five native
+modules passed checks. Physical 1280×800 and reduced-motion captures were also
+checked; full manual keyboard and other-platform acceptance remain open.
+The populated lab, isolated worker recovery, folder/file opening, edit/review
+backends, SQLite DBX and cross-host VectorCraft pilots have scoped evidence.
+Many V01–V20 scenarios remain partial or not run, especially real coordination,
+published reviews, physical client switching and complete GUI/platform checks.
+The daily layout was preserved; raw evidence stays private. MCP discovery or
+unit tests alone must never be substituted for functional acceptance.
 
 For documentation, check relative links, file integrity, status consistency, and `git diff --check` (including an equivalent whitespace check for new files that are still untracked).
 

@@ -54,7 +54,11 @@ Each panel/action should carry these conceptual fields when available:
 | Craft app, host, document session, and path | Open the correct document on the correct executor. |
 | Source and last-read timestamp | Show freshness and connection loss honestly. |
 
-These are design requirements; no schema or API has been implemented yet. Environment fields must not contain credentials.
+The initial schema-version-1 metadata and attachment adapters implement part of
+this contract. See the [laboratory guide](prototype.md) for supported fields,
+one-home-per-machine-alias routing, worktree binding and validation limits.
+Database execution policy and complete collaboration semantics are not supplied
+by the visual adapter. Environment fields must not contain credentials.
 
 ## State and transport
 

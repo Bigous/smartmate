@@ -1,65 +1,63 @@
 {
   "id": "smart-mate-root",
-  "type": "column",
+  "type": "row",
   "preview": "layouts/smart-mate.svg",
   "background": "canvas",
+  "divider": { "width": 1, "color": "border" },
   "children": [
     {
-      "id": "smart-mate-context",
+      "id": "sidebar",
       "type": "block",
-      "size": { "px": 108 },
-      "content": {
-        "mod": "smart-mate-context",
-        "props": { "sshHosts": {}, "launcher": "code" }
-      }
+      "size": { "px": 224 },
+      "min": 224,
+      "max": 320,
+      "background": "chrome",
+      "content": { "mod": "smart-mate-fleet", "props": {} }
     },
     {
-      "id": "smart-mate-body",
-      "type": "row",
+      "id": "smart-mate-work",
+      "type": "column",
+      "resizable": false,
       "children": [
         {
-          "id": "sidebar",
-          "type": "column",
-          "size": { "px": 220 },
-          "min": 160,
-          "max": 400,
-          "background": "chrome",
-          "children": [
-            { "id": "smart-mate-spaces", "type": "block", "content": { "mod": "spaces" } },
-            { "id": "smart-mate-agents", "type": "block", "content": { "mod": "agents" } }
-          ]
+          "id": "smart-mate-toolbar",
+          "type": "block",
+          "size": { "px": 40 },
+          "content": { "mod": "smart-mate-chrome", "props": {} }
         },
         {
-          "id": "smart-mate-work",
-          "type": "column",
+          "id": "smart-mate-content",
+          "type": "row",
           "children": [
-            { "id": "smart-mate-tabs", "type": "block", "size": { "px": 42 }, "content": { "mod": "tabs" } },
+            { "id": "smart-mate-terminals", "type": "block", "content": { "tab": "active" } },
             {
-              "id": "smart-mate-content",
-              "type": "row",
+              "id": "panel",
+              "type": "column",
+              "hidden": true,
+              "size": { "px": 344 },
+              "min": 280,
+              "max": 600,
               "children": [
-                { "id": "smart-mate-terminals", "type": "block", "content": { "tab": "active" } },
                 {
-                  "id": "panel",
-                  "type": "column",
-                  "hidden": true,
-                  "size": { "px": 340 },
-                  "min": 240,
+                  "id": "panel-body",
+                  "type": "stack",
+                  "active": "tasks",
                   "children": [
-                    {
-                      "id": "panel-body",
-                      "type": "stack",
-                      "active": "files",
-                      "children": [
-                        { "id": "files", "type": "block", "content": { "mod": "files" } },
-                        { "id": "changes", "type": "block", "content": { "mod": "changes" } }
-                      ]
-                    }
+                    { "id": "tasks", "type": "block", "content": { "mod": "smart-mate-board", "props": {} } },
+                    { "id": "files", "type": "block", "content": { "mod": "files" } },
+                    { "id": "changes", "type": "block", "content": { "mod": "changes" } },
+                    { "id": "tools", "type": "block", "content": { "mod": "smart-mate-tools", "props": {} } }
                   ]
                 }
               ]
             }
           ]
+        },
+        {
+          "id": "smart-mate-context",
+          "type": "block",
+          "size": { "px": 22 },
+          "content": { "mod": "smart-mate-context", "props": {} }
         }
       ]
     }
