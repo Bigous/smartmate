@@ -112,3 +112,14 @@ test("attention center expires failures and opens the exact task without sending
  assert.equal(model.attentionItems(f.rows,observations,Date.now()+91000).some(row=>row.id==='a'),false);
  assert.equal(model.attentionItems([{...f.rows[0],generation:'new'}],observations).length,0);
 });
+
+
+test("favorites remain scoped and changed preview mappings cannot launch saved applications",()=>{
+ const f=fixture();f.view.remember(f.rows[0],'application',f.profiles[0],true);
+ f.profiles[0].url='http://127.0.0.1:9999/';
+ assert.equal(f.find(f.view.savedView({rows:f.rows},f.theme),'saved-open-0').props.disabled,true);
+ f.view.source=()=>({...f.source,home:'/other'});assert.doesNotMatch(text(f.view.savedView({rows:f.rows},f.theme)),/Web 4200/);
+ let entries=[];for(let i=0;i<100;i++)entries=model.rememberEntry(entries,{kind:'task',scope:'a',id:String(i)});
+ assert.equal(entries.length,30);entries=model.rememberEntry(entries,entries[0],true);assert.equal(entries[0].pinned,true);
+ entries=model.rememberEntry(entries,entries[0]);assert.equal(entries[0].pinned,true);
+});

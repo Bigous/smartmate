@@ -1,8 +1,10 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Editor, EditorState } from "gpui-base";
 import { focused, spaces, panes, machines, terminals, shared, props, theme, exec,
-  checking, readTextFile, appHome, settings, window, nextCommand, run } from "herdr";
+  checking, setShared, readTextFile, appHome, settings, window, nextCommand, run } from "herdr";
 import { resolveTarget, sameTarget, fileAction, argumentChunks } from "./target.js";
+
+import { rememberEntry } from "./tasks.js";
 
 export default class SmartMateTools extends View {
   message = "";
@@ -47,6 +49,10 @@ export default class SmartMateTools extends View {
         }
       }
     });
+  }
+  rememberFile(target,path,pin=false){
+    const scope=JSON.stringify([target.machine,target.folder,target.home??null,target.taskId??null]);
+    setShared("smartmate.savedEntries",rememberEntry(shared("smartmate.savedEntries")??[],{kind:"file",scope,id:path,label:path.startsWith(target.folder+"/")?path.slice(target.folder.length+1):path},pin));
   }
   persistDraft(){
     if(this.loaded&&this.code)localStorage.setItem("editor-draft",JSON.stringify({loaded:this.loaded,value:this.code.value(),inputPath:this.path.value()}));
@@ -110,7 +116,7 @@ export default class SmartMateTools extends View {
       if (action === "read") {
         this.loaded = { ...data, target };
         this.path.set_value(data.path.startsWith(target.folder+"/")?data.path.slice(target.folder.length+1):data.path);
-        this.createEditor(data.text);
+        this.createEditor(data.text);this.rememberFile(target,data.path);
       } else {
         this.loaded = { ...this.loaded, hash: data.hash, text: this.code.value() };
       }
@@ -221,6 +227,9 @@ export default class SmartMateTools extends View {
       content=v_flex().flex_1().min_h(0).gap(8).px(12).py(10)
         .child(div().text_size(10).text_color(t.muted).child("PATH IN WORKTREE"))
         .child(field(this.path))
+        .when(Boolean(target),el=>el.child(v_flex().gap(4).max_h(130).overflow_y_scrollbar()
+          .children((shared("smartmate.savedEntries")??[]).filter(item=>item.kind==="file"&&item.scope===JSON.stringify([target.machine,target.folder,target.home??null,target.taskId??null])).map((item,index)=>
+            button("file-recent-"+index,(item.pinned?"★ ":"")+item.label,async cx=>{this.path.set_value(item.id);await this.file("read",cx);}).truncate()))))
         .child(h_flex().gap(6).items_center()
           .child(button("smartmate-load","Open",cx=>this.file("read",cx),true))
           .when(Boolean(this.loaded),el=>el.child(button("smartmate-save","Save",cx=>this.file("save",cx),false,!dirty||!editable)))
@@ -232,6 +241,7 @@ export default class SmartMateTools extends View {
           .child(h_flex().gap(6).items_center()
             .child(div().text_size(10).text_color(t.muted).child("Line"))
             .child(field(this.line).w(50))
+            .child(button("file-pin","Pin / unpin file",async cx=>{this.rememberFile(this.loaded.target,this.loaded.path,true);cx.notify();},false,!editable))
             .child(button("smartmate-file-code","VS Code",cx=>this.openFile(cx)))
             .child(div().flex_1())
             .child(button("smartmate-discard","Discard edits",async cx=>{this.discard();cx.notify();},false,!dirty)))

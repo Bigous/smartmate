@@ -192,3 +192,11 @@ export function attentionItems(rows, observations={}, now=Date.now()) {
     return reasons.length?[{...row,reasons}]:[];
   });
 }
+
+export function savedEntryKey(entry){return JSON.stringify([entry.kind,entry.scope,entry.id]);}
+export function rememberEntry(entries,entry,pin=false){
+  const key=savedEntryKey(entry),old=entries.find(item=>savedEntryKey(item)===key);
+  const next={...entry,pinned:pin?!old?.pinned:Boolean(old?.pinned),at:Date.now()};
+  const all=[next,...entries.filter(item=>savedEntryKey(item)!==key)];
+  return [...all.filter(item=>item.pinned).slice(0,30),...all.filter(item=>!item.pinned).slice(0,30)];
+}

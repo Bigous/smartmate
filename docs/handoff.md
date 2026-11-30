@@ -251,3 +251,5 @@ The user requested the toolbar Artifacts experience be unified with task resourc
 ## Daily productivity increments (2026-11-30)
 
 Attention center: source/generation-bound task decisions and recently inspected failures. Checks/jobs remain on demand; independent observations expire after 90 seconds. Node interaction/expiry tests and native board check passed. No coordinator action was sent.
+
+Favorites/recent: bounded client-persistent tasks/applications and Editor files, scoped to their source/worktree. Removed tasks and changed preview mappings are refused. Model and actual saved-view callbacks tested.

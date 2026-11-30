@@ -1,7 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Editor, EditorState } from "gpui-base";
 import { props, theme, run, shared, setShared, nextCommand, checking, spaces, focused, openOverlay, exec, appHome, layout, window } from "herdr";
-import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity, reviewBaseline, catchupChanges, consolidatedHomes, artifactTaskFor, attentionItems } from "./model.js";
+import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity, reviewBaseline, catchupChanges, consolidatedHomes, artifactTaskFor, attentionItems, rememberEntry } from "./model.js";
 import { firstmateAction } from "./operations.js";
 
 const labels = { working:"Working", parked:"Validation gate", paused:"Paused", done:"Done reported",
@@ -43,6 +43,7 @@ export default class SmartMateBoard extends View {
       if(command==="refresh")run("smart-mate-context.refresh");
       if(taskGroups.some(([id])=>id===command)){this.filter=command;this.selected=null;}
       if(command==="back"){this.selected=null;this.mode="tasks";}
+      if(command==="saved"){this.mode="saved";this.selected=null;}
       if(command==="attention"){this.mode="attention";this.selected=null;}
       if(command==="catchup"){this.mode="catchup";this.selected=null;}
       if(command==="homes"){this.mode="homes";this.selected=null;}
@@ -89,6 +90,26 @@ export default class SmartMateBoard extends View {
     }});
   }
 
+  remember(row,kind="task",profile=null,pin=false){
+    const scope=JSON.stringify([this.source()?.machine,this.source()?.home,this.source()?.session]);
+    const entry={kind,scope,id:profile?JSON.stringify([row.id,profile.id,profile.url]):row.id,task:row.id,label:profile?.label??row.title,profile:profile?.id,url:profile?.url};
+    setShared("smartmate.savedEntries",rememberEntry(shared("smartmate.savedEntries")??[],entry,pin));
+  }
+  savedView(board,t){
+    const scope=JSON.stringify([this.source()?.machine,this.source()?.home,this.source()?.session]);
+    const entries=(shared("smartmate.savedEntries")??[]).filter(item=>item.scope===scope);
+    return v_flex().px(12).pb(12).gap(8).flex_1().min_h(0).overflow_y_scrollbar()
+      .child(this.button("saved-back","← Back to tasks",(_e,cx)=>{this.mode="tasks";cx.notify();},t))
+      .child(div().text_size(14).font_semibold().child("Favorites and recent tasks / applications"))
+      .child(div().text_size(11).text_color(t.muted).whitespace_normal().child("Saved on this client, scoped to this machine/home/session. Files are available in Editor. Missing tasks and changed application mappings cannot open."))
+      .children(entries.map((entry,index)=>{
+        const row=board.rows.find(row=>row.id===entry.task),profile=row&&this.configuredPreviews(row).find(p=>p.id===entry.profile&&p.url===entry.url);
+        return h_flex().gap(5).min_w(0).flex_none()
+          .child(this.button("saved-open-"+index,(entry.pinned?"★ ":"")+entry.label,(_e,cx)=>{this.selected=row.id;this.mode="tasks";if(entry.kind==="application")cx.spawn(taskCx=>this.openPreview(row,profile,taskCx));cx.notify();},t).flex_1().min_w(0).truncate().disabled(!row||entry.kind==="application"&&!profile))
+          .child(this.button("saved-pin-"+index,entry.pinned?"Unpin":"Pin",(_e,cx)=>{setShared("smartmate.savedEntries",rememberEntry(shared("smartmate.savedEntries")??[],entry,true));cx.notify();},t));
+      }))
+      .when(!entries.length,el=>el.child(div().text_size(12).text_color(t.muted).child("Open a task or application to add a recent item.")));
+  }
   observeTask(row,patch){
     const source=this.source(),all=shared("smartmate.taskObservations")??{},key=sourceIdentity(source);
     const previous=all[key]?.[row.id];
@@ -383,7 +404,7 @@ export default class SmartMateBoard extends View {
       if(!(profile.expectedStatus??[200]).includes(route.status))throw new Error("Preview returned HTTP "+route.status+" instead of its configured status.");
       if(!this.previewIsCurrent(row,source,key)){this.previewStates[stateKey]={phase:"error",message:"Task context changed. Check the current preview again."};return;}
       this.previewStates[stateKey]={phase:"ready",message:"Ready · HTTP "+route.status,service:value.service,route,at:Date.now()};
-      if(openAfter){cx.open_url(profile.url);this.previewStates[stateKey].message="Browser open requested for this preview.";}
+      if(openAfter){cx.open_url(profile.url);this.remember(row,"application",profile);this.previewStates[stateKey].message="Browser open requested for this preview.";}
     }catch(error){this.previewStates[stateKey]={phase:"error",message:error.message};}
     finally{this.actionBusy=false;cx.notify();}
   }
@@ -394,7 +415,7 @@ export default class SmartMateBoard extends View {
     }
     const state=this.previewStates?.[stateKey];
     if(!this.actionBusy&&state?.phase==="ready"&&Date.now()-state.at<30000&&this.previewIsCurrent(row,source,key)){
-      try{cx.open_url(profile.url);state.message="Browser open requested for this preview.";}
+      try{cx.open_url(profile.url);this.remember(row,"application",profile);state.message="Browser open requested for this preview.";}
       catch(error){this.previewStates[stateKey]={phase:"error",message:"Cannot open the browser: "+error.message};}
       cx.notify();return;
     }
@@ -413,6 +434,7 @@ export default class SmartMateBoard extends View {
           .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(entry.url))
           .child(h_flex().gap(5).flex_wrap()
             .child(this.button("preview-check-"+index,checking?"Checking…":"Check preview",(_e,cx)=>cx.spawn(taskCx=>this.checkPreview(row,entry,taskCx)),t).disabled(this.actionBusy))
+            .child(this.button("preview-pin-"+index,"Pin application",(_e,cx)=>{this.remember(row,"application",entry,true);cx.notify();},t))
             .child(this.button("preview-open-"+index,checking&&state.opening?"Checking & opening…":"Open application",(_e,cx)=>cx.spawn(taskCx=>this.openPreview(row,entry,taskCx)),t,ready).disabled(this.actionBusy)))
           .child(div().id("preview-status-"+index).text_size(11).text_color(state?.phase==="error"?t.blocked:ready?t.accent:t.muted).whitespace_normal().child(status));
       }));
@@ -571,6 +593,7 @@ export default class SmartMateBoard extends View {
       .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(row.id))
       .child(h_flex().gap(6).flex_wrap().children([
         this.worker(row,config,t),
+        this.button("task-pin","Pin / unpin task",(_e,cx)=>{this.remember(row,"task",null,true);cx.notify();},t),
         this.button("smartmate-copy-task","Copy task ID",(_event,cx)=>cx.write_to_clipboard(row.id),t),
       ]).when(Boolean(safePrUrl(row.pr)),el=>el.child(this.button("smartmate-task-pr","Open PR",(_event,cx)=>cx.open_url(safePrUrl(row.pr)),t))))
       .child(this.button("task-history","History",(_e,cx)=>{this.mode="history";this.selected=null;cx.spawn(taskCx=>this.loadHistory(row,taskCx));cx.notify();},t))
@@ -622,6 +645,7 @@ export default class SmartMateBoard extends View {
     const sourceMatches=Boolean(config&&fleet?.machine===config.machine&&fleet.home===config.home);
     const reading=Boolean(config&&shared("smartmate.fleetReading")===key);
     const selected=board.rows.find(row=>row.id===this.selected);
+    if(selected&&this.lastRecent!==sourceIdentity(config)+selected.id){this.lastRecent=sourceIdentity(config)+selected.id;this.remember(selected);}
     const selection=shared("smartmate.taskProjectSelection");
     const project=selection?.source===key?selection.project:"";
     const matching=filterTasks(board.rows,this.search.value(),project);
@@ -649,6 +673,7 @@ export default class SmartMateBoard extends View {
       .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
         .child(this.button("smartmate-all-homes","All homes / secondmates",(_e,cx)=>{this.mode="homes";cx.notify();},t))))
       .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
+        .child(this.button("saved-items","Favorites / Recent",(_e,cx)=>{this.mode="saved";cx.notify();},t))
         .child(this.button("attention-center","Attention center",(_e,cx)=>{this.mode="attention";cx.notify();},t))
         .child(this.button("history-lookup","History lookup",(_e,cx)=>{this.mode="history";this.historyResult=null;cx.notify();},t))))
       .when(Boolean(config)&&(!fresh||reading),el=>el.child(div().mx(12).mb(8).p(8).rounded(4).bg(t.chrome)
@@ -670,6 +695,7 @@ export default class SmartMateBoard extends View {
       .when(this.mode==="inbox",el=>el.child(this.inboxView(t)))
       .when(this.mode==="catchup",el=>el.child(this.catchupView(board,config,fresh,t)))
       .when(this.mode==="homes",el=>el.child(this.homesView(t)))
+      .when(this.mode==="saved",el=>el.child(this.savedView(board,t)))
       .when(this.mode==="attention",el=>el.child(this.attentionView(board,config,fresh,t)))
       .when(this.mode==="history",el=>el.child(this.historyView(t)))
       .when(!selected&&this.mode==="tasks",el=>el.child(v_flex().id("smartmate-task-list").px(12).pb(10).gap(6).flex_1().min_h(0).overflow_y_scrollbar()
