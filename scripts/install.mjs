@@ -32,7 +32,7 @@ function packageFiles(config) {
     for(const entry of readdirSync(directory,{withFileTypes:true})) {
       if(entry.isSymbolicLink()) throw new Error("Symbolic source files are refused");
       if(entry.isDirectory()) collect(join(directory,entry.name),`${prefix}/${entry.name}`);
-      else if([".js",".mjs",".json",".py",".svg"].some(extension=>entry.name.endsWith(extension))&&entry.name!=="jsconfig.json") {
+      else if(([".js",".mjs",".json",".py",".svg"].some(extension=>entry.name.endsWith(extension))||["NOTICE.md","LICENSE-APACHE-2.0.txt","LICENSE-LUCIDE-FEATHER.txt"].includes(entry.name))&&entry.name!=="jsconfig.json") {
         files.set(`${prefix}/${entry.name}`,readFileSync(join(directory,entry.name)));
       }
     }

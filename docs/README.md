@@ -4,6 +4,9 @@ Initial baseline: **2026-11-29**. Status: **populated Windows laboratory and iso
 
 | Document | Contents |
 | --- | --- |
+| [Installation](installation.md) | Clean minimal profile, remote configuration, update/conflict handling and removal. |
+| [License review](license-review.md) | Pinned third-party provenance, packaged notices and the original-code license decision. |
+| [Publication review](publication-review.md) | Clean-install lifecycle, presentation/privacy review and remaining publication steps. |
 | [Session handoff](handoff.md) | Current project state and instructions for resuming after the folder rename. |
 | [Daily productivity](productivity.md) | Attention, favorites, file search, delivery summary, diagnostics, workspace preferences and keyboard behavior. |
 | [Gallery preparation](gallery.md) | Source-based recipe, fictional native preview capture and separate discovery-topic trigger. |

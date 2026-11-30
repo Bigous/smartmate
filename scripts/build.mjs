@@ -6,6 +6,11 @@ import { buildPixelArt } from "./build-pixel-art.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export function build() {
   buildPixelArt();
+  for(const mod of ["smart-mate-files","smart-mate-chrome"]){
+    writeFileSync(join(root,"mods",mod,"LICENSE-APACHE-2.0.txt"),readFileSync(join(root,"licenses/Apache-2.0.txt")));
+    writeFileSync(join(root,"mods",mod,"LICENSE-LUCIDE-FEATHER.txt"),readFileSync(join(root,"licenses/Lucide-Feather.txt")));
+    writeFileSync(join(root,"mods",mod,"NOTICE.md"),readFileSync(join(root,"licenses/herdr-module-notice.md")));
+  }
   const source = "// Generated from src/context.js by scripts/build.mjs.\n" + readFileSync(join(root, "src/context.js"), "utf8");
   for (const mod of ["smart-mate-context", "smart-mate-tools", "smart-mate-chrome"]) {
     mkdirSync(join(root,"mods",mod),{recursive:true});

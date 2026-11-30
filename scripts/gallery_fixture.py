@@ -79,13 +79,15 @@ records.extend([{"id":"email-preferences","structured":True,"title":"Add email p
  {"id":"api-schema","structured":True,"title":"Publish the API schema report","state":"done","current_role":"done","kind":"scout","repo":"reporting-api"}])
 snapshot={"schema":"fm-fleet-snapshot.v1","fm_home":str(home),"backlog":{"present":True,"records":records},"tasks":tasks,"main_inventory":{"valid":True},"secondmate_current":{"total_registered":0,"records":[]}}
 (home/"snapshot.json").write_text(json.dumps(snapshot))
-producer=home/"bin/fm-fleet-snapshot.sh"
-producer.write_text('''#!/usr/bin/env python3
+(home/"bin/fm-fleet-snapshot.py").write_text('''#!/usr/bin/env python3
 import datetime,json,pathlib
 d=json.loads((pathlib.Path(__file__).resolve().parents[1]/"snapshot.json").read_text())
 d["generated"]=datetime.datetime.now(datetime.timezone.utc).isoformat()
 print(json.dumps(d))
-''');producer.chmod(0o700)
+''')
+producer=home/"bin/fm-fleet-snapshot.sh"
+producer.write_text('#!/usr/bin/env bash\nexec python3 "$(dirname "$0")/fm-fleet-snapshot.py" "$@"\n')
+producer.chmod(0o700)
 receipt={"namespace":namespace,"session":namespace,"root":str(root),"home":str(home),"terminals":terminals,"worktrees":worktrees,"core_version":version}
 (root/"receipt.json").write_text(json.dumps(receipt))
 print(json.dumps(receipt))

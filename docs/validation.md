@@ -130,3 +130,11 @@ width clamping and workspace restoration without worker selection. Task-list
 arrows/Enter/Escape must not consume editor keys or send a decision. Inspect
 small native frames with restored widths and sidebar auto-collapse. Current
 evidence and unverified physical/platform cases are in [productivity](productivity.md).
+
+## Publication preparation acceptance
+
+The clean candidate clone/minimal app-home lifecycle, notice packaging and
+presentation review are recorded in [publication review](publication-review.md).
+Run scripts/validate-clean-install.mjs --gui to reproduce the isolated Windows
+check. First-run welcome observation and automated onboarding preparation are
+separate from physical welcome interaction. No remote connection is configured.

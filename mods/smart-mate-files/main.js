@@ -1,3 +1,6 @@
+// Derived from Herdr Files v0.1.18 (9a9ae13d998e6ed74c76e8eb13bdeb2e1420f50c).
+// Modified by SmartMate: owned asset paths, clicked-entry context menus and path helpers.
+// Upstream terms and attribution: LICENSE-APACHE-2.0.txt and NOTICE.md in this module.
 // A lazy file browser for the focused pane's folder, with bounded read-only previews.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";

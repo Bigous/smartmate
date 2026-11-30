@@ -20,6 +20,22 @@ tenant or test-PR publication destination was selected; do not infer those targe
 
 ## Current implementation
 
+Publication preparation was subsequently reviewed in a clean source/app home.
+Read docs/publication-review.md and docs/installation.md. The final candidate
+passed 42 Node tests, all eight installed-module native checks, fresh Windows
+startup, repeat install, local-conflict preservation and uninstall retention.
+The package now contains 84 owned files, including Apache-2.0 and Lucide/Feather
+ISC/MIT notices copied from pinned Herdr v0.1.18 Git blobs. Files' modified
+source carries a change notice; nine SVGs were exact upstream matches.
+README was rewritten for beta/Windows scope, config.minimal.json enables a
+no-server first run, and preview.png was refreshed with current fictional UI.
+No project-wide license was selected. These review changes remain uncommitted;
+the seven preceding feature commits remain local. No push or discovery-topic
+activation was performed. The normal welcome was observed, then only the
+disposable app's private onboarding flag was prepared for unobscured capture;
+physical dismissal was not tested. See docs/license-review.md and
+THIRD_PARTY_NOTICES.md before publishing. Owned gallery terminals were stopped.
+
 The user requested all six recommended productivity features plus the keyboard/
 small-window increment, with one tested commit per improvement. They are now
 implemented and installed in the daily app: attention center, favorites/recent,

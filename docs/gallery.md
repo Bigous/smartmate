@@ -71,3 +71,15 @@ gh repo edit Bigous/smartmate --add-topic herdr-layout
 
 Keep the license decision separate; the gallery instructions do not require
 this preparation to invent a license or declare a production release.
+
+## Subsequent publication review — 2026-11-30
+
+The preview was refreshed with the current Attention/Favorites/More controls
+and visually inspected without overlays. The underlying rich demonstration is
+still fictional. The first-run package now has a minimal no-server profile and
+an [installation guide](installation.md). A clean candidate installation passed
+42 Node tests, all eight installed-module native checks and lifecycle/conflict
+checks. Its 84 owned files include the full upstream code/glyph notices.
+See [publication review](publication-review.md) and [license review](license-review.md).
+The owner's original-code/artwork license decision and discovery activation
+remain separate. This review performed neither a push nor a topic change.

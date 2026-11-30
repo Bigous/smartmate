@@ -4,17 +4,22 @@
 Core/hc and Herdr Desktop are the target. The temporary secondmate spawn limit
 does not block implementation (D012). See the [execution report](execution-report.md).
 
+For a new user, start with [the current installation guide](installation.md).
+The commands below also record the earlier laboratory; private workstation
+paths and historical observations are not prerequisites for your installation.
+
 ## Available behavior
 
 The latest [Firstmate integration](firstmate.md) supplies official backlog and
 task-state groups (Needs attention, In progress, Queued, Completed), with
-view-only holds/decisions and task details. This supersedes the earlier
+guarded captain-hold replies and task details. This supersedes the earlier
 Pending/All behavior described in the professional-layout baseline below.
 Fleet polling is separate from hc identity polling and keeps unavailable/stale
-source data explicit. Replies and new requests still go through Firstmate.
+source data explicit. Replies and new requests use explicit official Firstmate
+actions; nothing is sent by opening a view.
 
-- Original animated pixel-art ships/crew, workspace selection and reported
-  agent status; unknown activity remains static.
+- Native machine/workspace navigation and agent status groups. Original pixel
+  artwork remains in source but is not shown by the current layout.
 - Remote Firstmate metadata board with home/task/session verification, bounded
   polling, manual refresh, and stale-state guards.
 - Open the selected remote folder or a loaded file/line in local VS Code.
@@ -34,9 +39,8 @@ regions support native dragging. Interactive controls stop drag propagation.
 The sidebar uses native machine/workspace grouping, Git context and agents
 grouped by status across workspaces; Settings and Add machine stay at the bottom.
 The decorative harbor/large pixel sprites are no longer in the current layout.
-Tasks defaults to Pending (needs attention or no verified compatible worker),
-with All for history. It shows only the selected machine's configured source.
-This filter does not assert an explicit Firstmate hold status.
+Tasks groups are Needs attention, In progress, Queued and Completed. Sources
+are scoped to the selected machine and explicitly configured Firstmate homes.
 
 Tasks, Files, Editor, Changes, Review, Data and
 Artifacts toggle focused right panels; VS Code is beside them. A small footer
@@ -46,15 +50,17 @@ Discard controls are disabled. Original motion/assets remain in the repository
 but are not used by the current operational sidebar.
 
 Files now uses smart-mate-files, an owned clone of Herdr 0.1.18's files module.
-Right-click a file or folder for Copy Relative Path or Copy Full Path. Relative
+Right-click a file or folder for Copy Relative Path, Copy Full Path or Open in
+VSCode. Relative
 paths start at the displayed tree root, which can be a subfolder of a repository.
 Full paths remain on the source host, without an SSH alias prefix. The popup
 captures the clicked entry instead of using the focused terminal or preview;
 Up/Down and Enter choose an action, and Escape dismisses it. Clipboard writes
 use the client-native API without executing shell commands.
 
-The board reads metadata. It does not spawn, message, approve, close, or migrate
-Firstmate workers. A process with no agent report is unknown, not idle.
+The board reads metadata and provides explicit Inbox/guarded hold actions.
+It does not automatically spawn, approve or migrate Firstmate workers.
+A process with no agent report is unknown, not idle.
 The demonstration home is labeled **Validation fixture** and is fictional;
 it is not a running Firstmate coordinator.
 

@@ -112,7 +112,8 @@ below describe historical implementation, not the current navigation design.
 - [ ] Acceptance matrix completed on Windows, macOS, and Ubuntu.
 - [ ] Update recovery and return to the previous layout.
 - [x] Project name selected: SmartMate (`smart-mate`).
-- [ ] Artwork/licenses/attributions selected.
+- [x] Record pinned Herdr Files/native-glyph provenance and distribute applicable license/attribution texts.
+- [ ] Choose the license for original code, modifications, documentation and artwork.
 - [x] README and handoff updated with available behavior and actual validation limits.
 
 **Exit criterion:** a reproducible release. Committing, pushing, and publishing remain separate actions as requested by the user.
@@ -151,3 +152,16 @@ records why the entire roadmap is not yet complete.
 See [productivity validation](productivity.md). These increments do not close
 the physical multi-client, accessibility, team ownership or production evidence
 items above.
+
+## Publication preparation review — 2026-11-30
+
+- [x] Clean candidate source/app-home installation, native no-server startup,
+  repeat install, local-conflict refusal and uninstall preservation on Windows.
+- [x] Beta/Windows presentation, minimal profile, current first-run guide and
+  refreshed fictional native preview.
+- [x] Third-party file/notice review against pinned Herdr v0.1.18 source.
+- [ ] Owner's original-contribution license decision, publication push and
+  discovery activation remain separate.
+
+See [the review record](publication-review.md). Physical welcome dismissal,
+full keyboard/accessibility and macOS/Ubuntu client acceptance remain open.

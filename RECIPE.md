@@ -122,6 +122,9 @@ Node 18+ (`npm run build`); this repository has no npm dependencies.
   supply an owned local cache and HTTP route checks.
 - `smart-mate-tools`: the complementary small-file editor, Git/review drafts,
   Data/DBX launcher and host health. The old artifact renderer is retired.
+- Keep NOTICE.md, LICENSE-APACHE-2.0.txt and LICENSE-LUCIDE-FEATHER.txt with the
+  Files/Chrome modules. [Third-party notices](THIRD_PARTY_NOTICES.md) distinguish
+  upstream code/glyph terms from the undecided original-code license.
 - `smart-mate-files`: an owned clone of Herdr 0.1.18 Files with clicked-entry
   context data. Preserve `cloned_from` attribution and never edit shipped Files.
 - `smart-mate-file-menu`: relative/full path copy and argument-preserving local
@@ -143,7 +146,10 @@ Node 18+ (`npm run build`); this repository has no npm dependencies.
   GitHub reads and only personally configured argv for runbooks. SSH/Core
   connections, Firstmate homes and application ports are explicit personal data.
 
-For a safe first installation, read the destination's AGENTS.md and any local
+For a minimal no-server first run, follow [installation](docs/installation.md)
+and config.minimal.json.
+
+For a safe remote installation, read the destination's AGENTS.md and any local
 notes, copy `config.example.json` to a private file, and choose an unused app
 home/session. Supply actual mappings only after inspecting the executor.
 
