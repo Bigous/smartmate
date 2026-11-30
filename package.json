@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node scripts/build.mjs && node --test tests/target.test.js tests/board.test.js tests/fleet.test.js tests/decision-ui.test.js tests/task-ui.test.js tests/install.test.js tests/launch.test.js tests/layout.test.js"
+    "test": "node scripts/build.mjs && node --test tests/target.test.js tests/board.test.js tests/fleet.test.js tests/decision-ui.test.js tests/task-ui.test.js tests/install.test.js tests/launch.test.js tests/layout.test.js tests/gallery.test.js"
   }
 }

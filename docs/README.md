@@ -5,6 +5,7 @@ Initial baseline: **2026-11-29**. Status: **populated Windows laboratory and iso
 | Document | Contents |
 | --- | --- |
 | [Session handoff](handoff.md) | Current project state and instructions for resuming after the folder rename. |
+| [Gallery preparation](gallery.md) | Source-based recipe, fictional native preview capture and separate discovery-topic trigger. |
 | [Firstmate task board](firstmate.md) | Official snapshot, task groups/details, polling, identity guards and acceptance evidence. |
 | [Task workspace extensions](task-workspace.md) | Consolidated homes, durable task history, resource previews, Core-owned runbooks and application routes. |
 | [P0 inventory](inventory.md) | Observed metadata, repeatable read-only probe, compatibility findings, and remaining continuity evidence. |

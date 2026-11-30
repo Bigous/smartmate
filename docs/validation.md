@@ -2,6 +2,12 @@
 
 ## Current status
 
+Gallery assets were prepared from real source and an isolated fictional native
+session. The 2304x1296 preview was visually inspected without editing its pixels.
+Thirty-five Node tests and two gallery safety tests passed. This validates
+packaging/fixture boundaries, not production workflows or another client OS.
+The `herdr-layout` discovery topic remains a separate publication step.
+
 The latest task-workspace increment passed 22 Windows Node tests and 20 Linux
 Python tests, with the upstream Inbox fixture configured. Real transport checks
 covered two home snapshots, ledger read-back, a task report, a Core-owned Git

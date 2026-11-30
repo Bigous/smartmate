@@ -20,6 +20,16 @@ tenant or test-PR publication destination was selected; do not infer those targe
 
 ## Current implementation
 
+Gallery preparation now includes a source-based root RECIPE.md, a 2304x1296
+native preview.png using only fictional data, and reproducible owned fixture
+helpers. See docs/gallery.md. The screenshot was visually inspected; it is not
+a generated UI mockup or a production coordinator. Thirty-five Node tests and
+two gallery namespace/ownership tests passed. The discovery topic was not
+activated during preparation; no license/release was chosen.
+All eight owned modules passed native checks, and local links/whitespace and
+new gallery-source private-data scans passed. Demo terminals were stopped;
+the private receipt and fixture files remain available for inspection.
+
 On 2026-11-30 the user authorized committing the unified Artifacts/preview
 correction and publishing the existing history. The public repository was
 created and pushed: https://github.com/Bigous/smartmate. GitHub visibility was

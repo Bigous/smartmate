@@ -6,7 +6,11 @@ A visual workspace for developing and improving **SmartComex.io**, bringing Herd
 
 The project provides an independently composed workspace with direct access to each task's code, database work, pull requests, and artifacts. This repository owns the layout and its toolbar/controller, while reusing selected native Herdr navigation modules. Grand Fleet is a design reference, not a fork or runtime dependency.
 
-**Current status: working Windows laboratory and daily installation, with partial roadmap acceptance.** A single custom title row combines SmartMate, tabs, task actions and window controls. Native machine/workspace navigation, agent status groups, Settings and Add machine restore operational context; the decorative harbor and large sprites are absent from the current layout. Tasks reads the official Firstmate snapshot with Needs attention, In progress, Queued and Completed groups, plus task details, dependencies and view-only decisions. Verified context, VS Code actions, editing, Git/review drafts and Data/Artifacts records are available. Thirty-three Node groups pass on Windows and 20 Python tests pass on Debian WSL with the upstream fixture configured; earlier Windows/Debian and visual evidence has the limits recorded in [UX evidence](docs/ux-review.md) and the [execution report](docs/execution-report.md). This is not a production or three-platform release.
+**Current status: working Windows laboratory and daily installation, with partial roadmap acceptance.** A single custom title row combines SmartMate, tabs, task actions and window controls. Native machine/workspace navigation, agent status groups, Settings and Add machine restore operational context; the decorative harbor and large sprites are absent from the current layout. Tasks reads the official Firstmate snapshot with Needs attention, In progress, Queued and Completed groups, plus task details, dependencies and guarded captain-hold responses. Verified context, VS Code actions, editing, Git/review drafts and Data/Artifacts records are available. Thirty-five Node groups pass on Windows and 20 Python tests pass on Debian WSL with the upstream fixture configured; earlier Windows/Debian and visual evidence has the limits recorded in [UX evidence](docs/ux-review.md) and the [execution report](docs/execution-report.md). This is not a production or three-platform release.
+
+![SmartMate fictional native demonstration](preview.png)
+
+The capture uses only fictional task/file/status data. See the [reconstruction recipe](RECIPE.md) and [gallery preparation notes](docs/gallery.md).
 
 ## How the workspace should work
 
@@ -26,17 +30,18 @@ flowchart LR
     H -->|Open or retrieve results| R
 ```
 
-## Planned experience
+## Workspace areas
 
-| Area | Intended outcome |
+| Area | Available behavior |
 | --- | --- |
-| Fleet | Original fleet and character visuals tied to actual agent status, with reduced-motion options. |
-| Tasks | Firstmate board, pending decisions, dependencies, and access to workers. |
-| Code | Files, small edits, search, and diffs in Herdr; open the correct worktree in VS Code. |
-| Review | PRs, checks, changed files, and feedback associated with the revision reviewed. |
-| Database | Analysis, schema context, and DBX script execution against the selected environment and scope. |
-| Craft | Create and review interfaces, images, PDFs, spreadsheets, documents, and other artifacts through MCP. |
-| Continuity | Resume tasks and retrieve results from another client without relying on the original laptop. |
+| Navigation | Machine-grouped workspaces, Git context, native agent status groups, Settings and Add machine. |
+| Tasks | Scoped Firstmate snapshots, decisions/dependencies, Inbox, catch-up, history and configured-home selection. |
+| Code | Files, small edits, search, diffs and Remote SSH opening of the same worktree in VS Code. |
+| Review | Revision-bound local drafts and on-demand recorded PR/check evidence; no review publication or merge. |
+| Data | Task-bound DBX receipts and an optional local DBX launcher; SQL execution remains an external authorized workflow. |
+| Artifacts | Native/preview records, reports and verified inline PNG/text previews shared with task details. Craft document sessions remain external. |
+| Operations | Reviewed worktree recipes as durable Core jobs, plus verified routes to existing application previews. |
+| Continuity | Persistent server work and retrievable job/artifact evidence, with the physical multi-client/platform limits recorded in the validation docs. |
 
 ## Principles
 
@@ -59,10 +64,10 @@ To continue the project in another agent session, read [AGENTS.md](AGENTS.md) an
 The [laboratory guide](docs/prototype.md) covers personal configuration, startup, installation and removal. The installer targets a separate app home and refuses owned-file conflicts; it does not change the executor or existing workers. Start from [config.example.json](config.example.json). Run `npm test` for the dependency-free checks. Consult the [roadmap](docs/roadmap.md) and evidence before treating a capability as validated on another platform.
 
 Files uses an owned copy of Herdr's file browser with a right-click menu for
-Copy Relative Path and Copy Full Path, available on files and folders. Relative
+Copy Relative Path, Copy Full Path and Open in VSCode, available on files and folders. Relative
 paths start at the displayed folder; full paths refer to the file's execution host.
 
-Changes must preserve the working environment and record what was actually validated. The visual implementation and artwork will be created for this project. Reference projects retain their own licenses; visual inspiration does not imply copying their code or assets. This repository has not yet chosen a license for its own content.
+Changes must preserve the working environment and record what was actually validated. The layout/controller and original retained artwork are maintained in this project. Reference projects retain their own licenses; visual inspiration does not imply copying their code or assets. This repository has not yet chosen a license for its own content.
 
 Primary references: [Herdr](https://herdr.dev/), [Firstmate](https://github.com/kunchenguid/firstmate), [Grand Fleet](https://github.com/tiago-peixoto/grand-fleet-herdr), [DBX](https://github.com/t8y2/dbx), and [VS Code Remote SSH](https://code.visualstudio.com/docs/remote/ssh). See [Integrations](docs/integrations.md) for the detailed comparison.
 
@@ -88,3 +93,7 @@ The [task workspace evidence](docs/task-workspace.md) records actual host/client
 
 - The toolbar Artifacts tab and task details share one task-resource viewer: reports, native files, inline verified PNG/text previews and DBX receipts. Choose a task when no verified worker is focused; held/completed tasks remain available.
 - Application preview cards keep independent verification state and show loading, success or errors beside their own buttons. Open application checks or rechecks when needed before requesting the browser.
+
+## Herdr Gallery
+
+The layout, owned modules, [RECIPE.md](RECIPE.md) and native [preview.png](preview.png) are prepared for gallery discovery. The `herdr-layout` topic has not been activated as part of this preparation. [Capture and publication steps](docs/gallery.md) keep the indexing trigger separate from reviewing the assets.

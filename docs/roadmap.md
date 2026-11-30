@@ -100,6 +100,10 @@ below describe historical implementation, not the current navigation design.
 
 ## P6 — Distribution
 
+- [x] Prepare the source-based gallery recipe and fictional native screenshot;
+  see [gallery preparation](gallery.md). Discovery-topic activation/listing is
+  separate and has not been claimed.
+
 - [x] Publish the existing implementation and history as the user-requested public
   [Bigous/smartmate repository](https://github.com/Bigous/smartmate) on 2026-11-30.
   Publication does not establish production or three-client release acceptance.
