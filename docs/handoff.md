@@ -171,3 +171,5 @@ DBX/Craft deployment. Do not infer release readiness from unit tests/installers.
 ## Incremental workflow improvements — 2026-11-30
 
 Search/project filtering is implemented. The user authorized all six follow-up improvements with tests and one local commit each. Continue through attention badges, Inbox, catch-up, decision responses and PR/validation. Preserve active workers and use isolated fixtures for mutation tests.
+
+Attention badges are implemented. src/tasks.js is now canonical; build generates board/model.js and chrome/context tasks.js copies. Counts are independent of panel visibility and search filters; opening Tasks acknowledges fresh current attention versions.

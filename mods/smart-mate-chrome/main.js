@@ -3,6 +3,7 @@ import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, focused, machines, terminals, shared, props, theme, run, layout,
   openOverlay, checking, nextCommand, setShared, setWindowTitle, window, settings } from "herdr";
 import { resolveTarget } from "./target.js";
+import { taskSource, sourceIdentity, attentionSummary } from "./tasks.js";
 
 function find(node,id) { if(!node)return null;if(node.id===id)return node;for(const child of node.children??[]){const result=find(child,id);if(result)return result;} }
 const panels=[ ["tasks","Tasks","tasks"], ["files","Files","files"], ["edit","Editor","edit"],
@@ -51,6 +52,12 @@ export default class SmartMateChrome extends View {
     if(panel?.hidden)this.sidebarState(this.autoCollapsed,false);
     if(this.width-(find(root,"sidebar")?.size?.px??268)<720&&!this.manualSidebar&&!find(root,"sidebar")?.hidden){this.sidebarState(true,false);run("layout.hide",{id:"sidebar"});}
     if(tool)setShared("smartmate.toolSection",id);
+    if(id==="tasks"){
+      const machine=spaces().find(item=>item.id===focused()?.space)?.machine;
+      const source=taskSource(props()??{},machine),seen=shared("smartmate.attentionSeen")??{};
+      const summary=attentionSummary(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),source,seen);
+      if(summary.fresh)setShared("smartmate.attentionSeen",{...seen,[sourceIdentity(source)]:{keys:summary.keys,at:Date.now()}});
+    }
     run("layout.select",{stack:"panel-body",child:tool?"tools":id});
     run("layout.show",{id:"panel"});
   }
@@ -61,6 +68,8 @@ export default class SmartMateChrome extends View {
     if(this.activeTab!==tabs[active]?.id){this.activeTab=tabs[active]?.id;if(active>=0)this.scroll.scroll_to_item(active);}
     const selected=panel?.hidden?null:body?.active==="tools"?(shared("smartmate.toolSection")??"edit"):body?.active;
     const compact=this.width<1400, w=window();
+    const source=taskSource(props()??{},space?.machine);
+    const attention=attentionSummary(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),source,shared("smartmate.attentionSeen")??{});
     const stop=(_event,cx)=>cx.stop_propagation();
     const lightsPadding=w?.platform==="macos"&&!w.fullscreen?76/settings().zoom:0;
     let target;
@@ -93,7 +102,11 @@ export default class SmartMateChrome extends View {
       .child(div().id("smartmate-new-tab").size(26).flex_none().rounded(5).text_color(t.muted).tooltip("New terminal or agent")
         .on_mouse_down("left",stop).on_click(()=>openOverlay({mod:"new-menu",kind:"popup",width:250,height:512})).child(svg("mods/smart-mate-chrome/plus.svg").size(14)))
       .child(div().w(1).h(16).mx(4).bg(t.border))
-      .children(panels.map(([id,label,icon])=>action(`smartmate-panel-${id}`,label,icon,()=>this.toggle(id),selected===id)))
+      .children(panels.map(([id,label,icon])=>action(`smartmate-panel-${id}`,label,icon,()=>this.toggle(id),selected===id)
+        .when(id==="tasks"&&Boolean(source),el=>el
+          .tooltip(attention.fresh?`${attention.count} need attention · ${attention.unseen} new since last opened`:"Task data stale or unavailable")
+          .child(div().text_size(10).text_color(attention.unseen?t.blocked:t.muted).child(attention.fresh?String(attention.count):"?"))
+          .when(attention.unseen>0,button=>button.child(div().size(5).rounded(3).bg(t.blocked))))))
       .child(div().w(1).h(16).mx(4).bg(t.border))
       .child(h_flex().id("smartmate-vscode").h(28).px(9).gap(5).flex_none().items_center().rounded(5).text_size(11.5)
         .bg(target?t.selected:t.chrome).text_color(target?t.accent:t.dim).disabled(!target)

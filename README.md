@@ -67,3 +67,4 @@ Primary references: [Herdr](https://herdr.dev/), [Firstmate](https://github.com/
 ## Task workflow improvements
 
 - Search tasks by title, ID, branch or project with accent-insensitive matching; combine search with a source-scoped project dropdown. Group counts reflect the filters.
+- Tasks shows a fresh attention count and a new-item dot, scoped by machine/home. Opening Tasks acknowledges the displayed decision versions; stale data shows a question mark.

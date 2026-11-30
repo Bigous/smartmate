@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks } from "../mods/smart-mate-board/model.js";
+import { attentionSummary, sourceIdentity } from "../src/tasks.js";
 
 const config={machine:"dev",home:"/srv/fm",session:"default"};
 const task=(id,state="working")=>({id,backend:"hc",spawn_gen:"generation-a",current_state:{state,source:"run-step"},
@@ -17,6 +18,19 @@ test("task search combines accent-insensitive terms with an exact project filter
   assert.deepEqual(filterTasks(rows,"portal","api-old"),[rows[1]]);
   assert.equal(filterTasks(rows,"missing").length,0);
   assert.equal(filterTasks(rows,"   ").length,2);
+});
+
+test("attention badges count only fresh same-home data and acknowledge exact decision versions",()=>{
+  const data=snapshot([record("a","in_flight",{captain_actionable:true,hold_reason:"Choose A"})]);
+  const first=attentionSummary(data,null,config,{},1001);
+  assert.equal(first.count,1);assert.equal(first.unseen,1);
+  const seen={[sourceIdentity(config)]:{keys:first.keys}};
+  assert.equal(attentionSummary(data,null,config,seen,1001).unseen,0);
+  data.fleet.backlog.records[0].hold_reason="Choose B";
+  assert.equal(attentionSummary(data,null,config,seen,1001).unseen,1);
+  assert.equal(attentionSummary(data,null,{...config,home:"/other"},seen,1001).count,0);
+  assert.equal(attentionSummary(data,null,config,seen,91000).fresh,false);
+  assert.equal(attentionSummary({...data,error:"offline"},null,config,seen,1001).fresh,false);
 });
 
 test("official backlog separates live decisions, deferred holds, blocked dependencies and completed records",()=>{

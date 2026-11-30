@@ -1,3 +1,4 @@
+// Generated from src/tasks.js by scripts/build.mjs.
 export function taskSource(config, machine) {
   if (!machine) return null;
   return [config.firstmate, ...(config.firstmateHomes ?? [])]
@@ -121,4 +122,13 @@ export function filterTasks(rows, query = "", project = "") {
   const terms = fold(query).trim().split(/\s+/).filter(Boolean);
   return rows.filter(row => (!project || row.project === project)
     && terms.every(term => fold([row.id, row.title, row.branch, row.project].join(" ")).includes(term)));
+}
+
+export const sourceIdentity = config => config ? JSON.stringify([config.machine,config.home]) : "";
+export const attentionKey = row => JSON.stringify([row.id,row.generation??null,row.holdReason??null,row.decisions??[],row.reason??null,row.status]);
+export function attentionSummary(fleet,runtime,config,seen={},now=Date.now()) {
+  if(!fleetFresh(fleet,config,now))return {fresh:false,count:0,unseen:0,keys:[]};
+  const keys=taskBoard(fleet,runtime,config).rows.filter(row=>row.group==="attention").map(attentionKey);
+  const previous=new Set(seen[sourceIdentity(config)]?.keys??[]);
+  return {fresh:true,count:keys.length,unseen:keys.filter(key=>!previous.has(key)).length,keys};
 }
