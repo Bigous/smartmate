@@ -1,7 +1,7 @@
 import { View, div, svg } from "gpui-kit";
-import { h_flex, v_flex } from "gpui-base";
-import { props, theme, run, shared, nextCommand, checking, spaces, focused } from "herdr";
-import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl } from "./model.js";
+import { h_flex, v_flex, Input, InputState } from "gpui-base";
+import { props, theme, run, shared, nextCommand, checking, spaces, focused, openOverlay } from "herdr";
+import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks } from "./model.js";
 
 const labels = { working:"Working", parked:"Validation gate", paused:"Paused", done:"Done reported",
   blocked:"Blocked", failed:"Failed", idle:"Idle", unknown:"Unknown" };
@@ -20,6 +20,8 @@ export default class SmartMateBoard extends View {
   }
 
   init(_props,cx) {
+    this.search=InputState.new({placeholder:"Search title, ID, branch or project"});
+    this.search.on("change",(_event,cx)=>cx.notify());
     if(checking())return;
     run("smart-mate-context.refresh");
     cx.spawn(async taskCx=>{for(;;){
@@ -100,12 +102,15 @@ export default class SmartMateBoard extends View {
   render() {
     const t=theme(),config=this.source(),fleet=shared("smartmate.fleetSnapshot"),runtime=shared("smartmate.snapshot");
     const key=config?`${config.machine}:${config.home}`:"";
-    if(key!==this.sourceKey){this.sourceKey=key;this.selected=null;this.filter="attention";}
+    if(key!==this.sourceKey){this.sourceKey=key;this.selected=null;this.filter="attention";this.search.set_value("");}
     const board=taskBoard(fleet,runtime,config),fresh=fleetFresh(fleet,config);
     const sourceMatches=Boolean(config&&fleet?.machine===config.machine&&fleet.home===config.home);
     const reading=Boolean(config&&shared("smartmate.fleetReading")===key);
     const selected=board.rows.find(row=>row.id===this.selected);
-    const visible=board.rows.filter(row=>row.group===this.filter);
+    const selection=shared("smartmate.taskProjectSelection");
+    const project=selection?.source===key?selection.project:"";
+    const matching=filterTasks(board.rows,this.search.value(),project);
+    const visible=matching.filter(row=>row.group===this.filter);
     const statusColor=row=>row.group==="attention"?t.blocked:row.group==="completed"?t.done:row.group==="in_progress"?t.working:t.muted;
     return v_flex().size_full().min_h(0).bg(t.surface).text_color(t.foreground)
       .child(h_flex().h(40).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
@@ -128,8 +133,11 @@ export default class SmartMateBoard extends View {
       .when(Boolean(config)&&board.warnings.length>0,el=>el.child(div().mx(12).mb(8).text_size(10).text_color(t.blocked)
         .whitespace_normal().child(board.warnings.join(" "))))
       .when(!selected,el=>el.child(v_flex().px(12).pb(10).gap(5).flex_none()
+        .child(Input.new(this.search).h(30).px(8).rounded(4).bg(t.background).border_1().border_color(t.input).text_size(11).text_color(t.foreground))
+        .child(this.button("smartmate-project-filter",`Project: ${project||"All"} ▾`,()=>openOverlay({mod:"smart-mate-project-menu",kind:"popup",width:260,
+          props:{source:key,projects:[...new Set(board.rows.map(row=>row.project).filter(Boolean))].sort()}}),t))
         .children([taskGroups.slice(0,2),taskGroups.slice(2)].map(group=>h_flex().gap(5).children(group.map(([id,label])=>
-          this.button("smartmate-tasks-"+id,`${label} (${board.rows.filter(row=>row.group===id).length})`,(_event,cx)=>{
+          this.button("smartmate-tasks-"+id,`${label} (${matching.filter(row=>row.group===id).length})`,(_event,cx)=>{
             this.filter=id;this.selected=null;cx.notify();
           },t,this.filter===id).flex_1().min_w(0)))))))
       .when(Boolean(selected),el=>el.child(this.detail(selected,board,config,t)))

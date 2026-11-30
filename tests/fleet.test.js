@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { taskBoard, fleetFresh, boardAddress, safePrUrl } from "../mods/smart-mate-board/model.js";
+import { taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks } from "../mods/smart-mate-board/model.js";
 
 const config={machine:"dev",home:"/srv/fm",session:"default"};
 const task=(id,state="working")=>({id,backend:"hc",spawn_gen:"generation-a",current_state:{state,source:"run-step"},
@@ -8,6 +8,16 @@ const task=(id,state="working")=>({id,backend:"hc",spawn_gen:"generation-a",curr
 const record=(id,state="in_flight",extra={})=>({id,title:"Work "+id,structured:true,state,current_role:"worker",...extra});
 const snapshot=(records,tasks=[])=>({machine:"dev",home:"/srv/fm",receivedAt:1000,fleet:{schema:"fm-fleet-snapshot.v1",
   fm_home:"/srv/fm",tasks,backlog:{records},inventory:{valid:true}}});
+
+test("task search combines accent-insensitive terms with an exact project filter",()=>{
+  const rows=[{id:"fix-login",title:"Ação no portal",branch:"fix/auth",project:"api"},
+    {id:"other",title:"Portal login",branch:"main",project:"api-old"}];
+  assert.deepEqual(filterTasks(rows,"ACAO auth","api"),[rows[0]]);
+  assert.deepEqual(filterTasks(rows,"login","api"),[rows[0]]);
+  assert.deepEqual(filterTasks(rows,"portal","api-old"),[rows[1]]);
+  assert.equal(filterTasks(rows,"missing").length,0);
+  assert.equal(filterTasks(rows,"   ").length,2);
+});
 
 test("official backlog separates live decisions, deferred holds, blocked dependencies and completed records",()=>{
   const input=snapshot([

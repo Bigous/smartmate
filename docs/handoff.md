@@ -167,3 +167,7 @@ Git status and the latest commit when resuming.
 Next: manual interaction in the populated lab; macOS/Ubuntu client acceptance;
 a selected test PR/review fixture; real account/home ownership; task-specific
 DBX/Craft deployment. Do not infer release readiness from unit tests/installers.
+
+## Incremental workflow improvements — 2026-11-30
+
+Search/project filtering is implemented. The user authorized all six follow-up improvements with tests and one local commit each. Continue through attention badges, Inbox, catch-up, decision responses and PR/validation. Preserve active workers and use isolated fixtures for mutation tests.

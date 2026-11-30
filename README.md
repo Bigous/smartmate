@@ -63,3 +63,7 @@ paths start at the displayed folder; full paths refer to the file's execution ho
 Changes must preserve the working environment and record what was actually validated. The visual implementation and artwork will be created for this project. Reference projects retain their own licenses; visual inspiration does not imply copying their code or assets. This repository has not yet chosen a license for its own content.
 
 Primary references: [Herdr](https://herdr.dev/), [Firstmate](https://github.com/kunchenguid/firstmate), [Grand Fleet](https://github.com/tiago-peixoto/grand-fleet-herdr), [DBX](https://github.com/t8y2/dbx), and [VS Code Remote SSH](https://code.visualstudio.com/docs/remote/ssh). See [Integrations](docs/integrations.md) for the detailed comparison.
+
+## Task workflow improvements
+
+- Search tasks by title, ID, branch or project with accent-insensitive matching; combine search with a source-scoped project dropdown. Group counts reflect the filters.

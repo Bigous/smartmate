@@ -115,3 +115,10 @@ export function boardAddress(row, runtimeSnapshot, config, now = Date.now()) {
 export function safePrUrl(value) {
   return typeof value === "string" && /^https:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?\/[^\s\\]*$/.test(value) ? value : null;
 }
+
+export function filterTasks(rows, query = "", project = "") {
+  const fold = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const terms = fold(query).trim().split(/\s+/).filter(Boolean);
+  return rows.filter(row => (!project || row.project === project)
+    && terms.every(term => fold([row.id, row.title, row.branch, row.project].join(" ")).includes(term)));
+}
