@@ -19,6 +19,7 @@ export default class SmartMateChrome extends View {
     this.autoCollapsed=Boolean(shared("smartmate.sidebarAuto"));
     this.manualSidebar=Boolean(shared("smartmate.sidebarManual"));
     setWindowTitle("SmartMate");
+    cx.timer.every(500,timerCx=>{this.workspacePreferences();timerCx.notify();});
     if(find(layout(),"panel-body")?.active==="tools"&&shared("smartmate.toolSection")==="artifacts"){
       setShared("smartmate.taskView","artifacts");
       setShared("smartmate.artifactIntent",{id:Date.now()+"-migrated",preferTask:false});
@@ -35,6 +36,26 @@ export default class SmartMateChrome extends View {
       if(command==="motion")setShared("smartmate.reducedMotion",!shared("smartmate.reducedMotion"));
       taskCx.notify();
     }});
+  }
+  workspacePreferences(){
+    const key=focused()?.space;if(!key)return;
+    const all=shared("smartmate.workspaceViews")??{},root=layout(),panel=find(root,"panel"),sidebar=find(root,"sidebar"),body=find(root,"panel-body");
+    if(!panel||!sidebar||!body)return;
+    if(this.workspaceKey!==key){
+      this.workspaceKey=key;this.preferenceRestoring=Date.now()+1000;
+      const saved=all[key];if(!saved)return;
+      if(Number.isFinite(saved.panelWidth))run("layout.resize",{id:"panel",px:Math.max(280,Math.min(600,saved.panelWidth))});
+      if(Number.isFinite(saved.sidebarWidth))run("layout.resize",{id:"sidebar",px:Math.max(200,Math.min(480,saved.sidebarWidth))});
+      if(["tasks","files","changes","tools"].includes(saved.child))run("layout.select",{stack:"panel-body",child:saved.child});
+      if(["edit","review","data"].includes(saved.tool))setShared("smartmate.toolSection",saved.tool);
+      setShared("smartmate.taskView",saved.taskView==="artifacts"?"artifacts":"tasks");
+      run(saved.hidden?"layout.hide":"layout.show",{id:"panel"});
+      this.sidebarState(false,false);run(saved.sidebarHidden?"layout.hide":"layout.show",{id:"sidebar"});
+      return;
+    }
+    if(Date.now()<this.preferenceRestoring)return;
+    const saved={panelWidth:panel.size?.px,sidebarWidth:sidebar.size?.px,hidden:Boolean(panel.hidden),sidebarHidden:Boolean(sidebar.hidden),child:body.active,tool:shared("smartmate.toolSection")??"edit",taskView:shared("smartmate.taskView")??"tasks"};
+    if(JSON.stringify(all[key])!==JSON.stringify(saved))setShared("smartmate.workspaceViews",{...all,[key]:saved});
   }
   sidebarState(auto,manual){
     this.autoCollapsed=auto;this.manualSidebar=manual;

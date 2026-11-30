@@ -259,3 +259,5 @@ File search: Editor Find files and command-palette entry, bounded Git inventory,
 Delivery summary: new task-guarded read-only Git adapter and explicit multi-section refresh. Partial failures, missing verdicts and late task changes tested; summary is not a release/readiness verdict.
 
 Connection diagnostics: footer status opens a dedicated Tasks page. Reachability, identity/fleet errors and staleness are separate; timestamps remain source-scoped. State transitions and retry dispatch tested.
+
+View preferences: bounded panel/sidebar controls, compact task cards and workspace-local panel restoration; source/session-specific task selection/search/project filters. Width clamping, persistence scoping and nonmutating restoration tested.

@@ -96,6 +96,25 @@ export default class SmartMateBoard extends View {
     const entry={kind,scope,id:profile?JSON.stringify([row.id,profile.id,profile.url]):row.id,task:row.id,label:profile?.label??row.title,profile:profile?.id,url:profile?.url};
     setShared("smartmate.savedEntries",rememberEntry(shared("smartmate.savedEntries")??[],entry,pin));
   }
+  preferenceKeyFor(config){return JSON.stringify([focused()?.space,config?.machine,config?.home,config?.session]);}
+  saveBoardPreferences(config,project){
+    const key=this.preferenceKeyFor(config),all=shared("smartmate.boardViews")??{};
+    const value={filter:this.filter,selected:this.selected,query:this.search.value(),project};
+    if(JSON.stringify(all[key])!==JSON.stringify(value))setShared("smartmate.boardViews",{...all,[key]:value});
+  }
+  preferencesView(t){
+    const key=focused()?.space,compact=Boolean((shared("smartmate.compactViews")??{})[key]);
+    const resize=(id,delta)=>{const find=node=>node?.id===id?node:(node?.children??[]).map(find).find(Boolean);const node=find(layout());run("layout.resize",{id,px:Math.max(id==="panel"?280:200,Math.min(id==="panel"?600:480,(node?.size?.px??(id==="panel"?344:268))+delta))});};
+    return v_flex().px(12).pb(12).gap(9).flex_1().min_h(0).overflow_y_scrollbar()
+      .child(this.button("preferences-back","← Back to tasks",(_e,cx)=>{this.mode="tasks";cx.notify();},t))
+      .child(div().text_size(14).font_semibold().child("Workspace view preferences"))
+      .child(this.button("density-toggle",compact?"Density: Compact · switch to comfortable":"Density: Comfortable · switch to compact",(_e,cx)=>{setShared("smartmate.compactViews",{...(shared("smartmate.compactViews")??{}),[key]:!compact});cx.notify();},t))
+      .child(this.button("panel-narrower","Narrower panel",()=>resize("panel",-40),t))
+      .child(this.button("panel-wider","Wider panel",()=>resize("panel",40),t))
+      .child(this.button("sidebar-narrower","Narrower sidebar",()=>resize("sidebar",-40),t))
+      .child(this.button("sidebar-wider","Wider sidebar",()=>resize("sidebar",40),t))
+      .child(div().text_size(11).text_color(t.muted).whitespace_normal().child("Widths, visible panel, task filters and inspected task are remembered on this client per workspace. Task selection is also scoped to its Firstmate home/session. Draft forms are not reopened automatically."));
+  }
   diagnosticsView(config,t){
     const health=connectionHealth(config,machines().find(machine=>machine.name===config?.machine),shared("smartmate.snapshot"),shared("smartmate.fleetSnapshot"));
     return v_flex().px(12).pb(12).gap(9).flex_1().min_h(0).overflow_y_scrollbar()
@@ -685,8 +704,13 @@ export default class SmartMateBoard extends View {
   render() {
     const t=theme(),config=this.source(),fleet=shared("smartmate.fleetSnapshot"),runtime=shared("smartmate.snapshot");
     const key=config?`${config.machine}:${config.home}`:"";
-    if(key!==this.sourceKey){this.sourceKey=key;this.selected=null;this.filter="attention";this.search.set_value("");this.mode="tasks";this.inbox=null;this.actionMessage="";this.decisionMessage="";this.reviewMessage="";this.decisionPreview=null;this.inboxAttempt=null;
-      this.historyResult=null;this.historyId.set_value("");try{const draft=JSON.parse(localStorage.getItem(this.draftKey())??"null");this.inboxAttempt=draft?.attempt??null;this.requestEditor.set_value(draft?.text??"");}catch{this.requestEditor.set_value("");}}
+    const preferenceKey=this.preferenceKeyFor(config);
+    if(preferenceKey!==this.preferenceKey){this.preferenceKey=preferenceKey;this.sourceKey=key;this.selected=null;this.filter="attention";this.search.set_value("");this.mode="tasks";this.inbox=null;this.actionMessage="";this.decisionMessage="";this.reviewMessage="";this.decisionPreview=null;this.inboxAttempt=null;
+      this.historyResult=null;this.historyId.set_value("");try{const draft=JSON.parse(localStorage.getItem(this.draftKey())??"null");this.inboxAttempt=draft?.attempt??null;this.requestEditor.set_value(draft?.text??"");}catch{this.requestEditor.set_value("");}
+      const saved=(shared("smartmate.boardViews")??{})[preferenceKey];
+      if(saved){this.filter=taskGroups.some(([id])=>id===saved.filter)?saved.filter:"attention";this.selected=typeof saved.selected==="string"?saved.selected:null;this.search.set_value(typeof saved.query==="string"?saved.query:"");setShared("smartmate.taskProjectSelection",{source:key,project:typeof saved.project==="string"?saved.project:""});}
+      else setShared("smartmate.taskProjectSelection",{source:key,project:""});
+    }
     const board=taskBoard(fleet,runtime,config),fresh=fleetFresh(fleet,config);
     if(shared("smartmate.taskView")==="artifacts")return this.artifactsPage(board,config,fresh,t);
     const open=shared("smartmate.taskOpenRequest");
@@ -697,6 +721,8 @@ export default class SmartMateBoard extends View {
     if(selected&&this.lastRecent!==sourceIdentity(config)+selected.id){this.lastRecent=sourceIdentity(config)+selected.id;this.remember(selected);}
     const selection=shared("smartmate.taskProjectSelection");
     const project=selection?.source===key?selection.project:"";
+    this.saveBoardPreferences(config,project);
+    const compact=Boolean((shared("smartmate.compactViews")??{})[focused()?.space]);
     const matching=filterTasks(board.rows,this.search.value(),project);
     const changes=catchupChanges(board,(shared("smartmate.reviewBaselines")??{})[sourceIdentity(config)]);
     const visible=matching.filter(row=>row.group===this.filter);
@@ -722,6 +748,7 @@ export default class SmartMateBoard extends View {
       .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
         .child(this.button("smartmate-all-homes","All homes / secondmates",(_e,cx)=>{this.mode="homes";cx.notify();},t))))
       .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
+        .child(this.button("view-preferences","View preferences",(_e,cx)=>{this.mode="preferences";cx.notify();},t))
         .child(this.button("connection-diagnostics","Connection",(_e,cx)=>{this.mode="diagnostics";cx.notify();},t))
         .child(this.button("saved-items","Favorites / Recent",(_e,cx)=>{this.mode="saved";cx.notify();},t))
         .child(this.button("attention-center","Attention center",(_e,cx)=>{this.mode="attention";cx.notify();},t))
@@ -746,12 +773,13 @@ export default class SmartMateBoard extends View {
       .when(this.mode==="inbox",el=>el.child(this.inboxView(t)))
       .when(this.mode==="catchup",el=>el.child(this.catchupView(board,config,fresh,t)))
       .when(this.mode==="homes",el=>el.child(this.homesView(t)))
+      .when(this.mode==="preferences",el=>el.child(this.preferencesView(t)))
       .when(this.mode==="diagnostics",el=>el.child(this.diagnosticsView(config,t)))
       .when(this.mode==="saved",el=>el.child(this.savedView(board,t)))
       .when(this.mode==="attention",el=>el.child(this.attentionView(board,config,fresh,t)))
       .when(this.mode==="history",el=>el.child(this.historyView(t)))
       .when(!selected&&this.mode==="tasks",el=>el.child(v_flex().id("smartmate-task-list").px(12).pb(10).gap(6).flex_1().min_h(0).overflow_y_scrollbar()
-        .children(visible.map(row=>v_flex().id("task-"+row.id).p(10).gap(6).flex_none().rounded(5).border_1().border_color(t.border).bg(t.chrome)
+        .children(visible.map(row=>v_flex().id("task-"+row.id).p(compact?6:10).gap(compact?3:6).flex_none().rounded(5).border_1().border_color(t.border).bg(t.chrome)
           .hover(item=>item.bg(t.hover)).cursor_pointer().accessibility_label("Task details: "+row.title)
           .on_click((_event,cx)=>{this.selected=row.id;cx.notify();})
           .child(div().text_size(12).font_semibold().whitespace_normal().child(row.title))

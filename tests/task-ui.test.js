@@ -168,3 +168,16 @@ test("connection diagnostics separate Core reachability from stale or failed Fir
  f.find(f.view.diagnosticsView(f.source,f.theme),'diagnostics-refresh').props.on_click({},f.cx);
  assert.equal(f.calls[0].command,'smart-mate-context.refresh');
 });
+
+
+test("workspace preferences restore bounded widths and never launch task actions",()=>{
+ const f=fixture(),chrome=load('mods/smart-mate-chrome/main.js','SmartMateChrome',f.context);
+ f.shared['smartmate.workspaceViews']={s:{panelWidth:9999,sidebarWidth:-1,child:'tasks',hidden:false,sidebarHidden:false,tool:'review',taskView:'tasks'}};
+ chrome.workspacePreferences();assert.equal(f.calls.find(call=>call.command==='layout.resize'&&call.args.id==='panel').args.px,600);
+ assert.equal(f.calls.find(call=>call.command==='layout.resize'&&call.args.id==='sidebar').args.px,200);
+ f.view.saveBoardPreferences(f.source,'demo');const key=f.view.preferenceKeyFor(f.source);
+ assert.equal(f.shared['smartmate.boardViews'][key].selected,'a');
+ assert.notEqual(key,f.view.preferenceKeyFor({...f.source,session:'other'}));
+ assert.equal(f.calls.some(call=>call.action),false);
+ const page=f.view.preferencesView(f.theme);f.find(page,'density-toggle').props.on_click({},f.cx);assert.equal(f.shared['smartmate.compactViews'].s,true);
+});

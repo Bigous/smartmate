@@ -107,3 +107,5 @@ The layout, owned modules, [RECIPE.md](RECIPE.md) and native [preview.png](previ
 - Task > Delivery summary reads Git branch/revision/changed paths, PR/checks, validation, verified attachments and worktree job results in one view. Each unavailable section stays explicit, revision mismatches remain visible, and observations become stale after 90 seconds. Refresh is read-only and never declares a task delivered.
 
 - The footer connection indicator and Tasks > Connection separate Core disconnection, identity-read errors, official Firstmate-read errors and stale observations. Diagnostics shows last successful read times and offers read-only retry; it does not restart workers or guess whether VPN/SSH caused a disconnect.
+
+- Tasks > View preferences offers compact task cards and panel/sidebar width controls. Widths, visible panel and task/artifact view persist per workspace; task filters, search and inspected task additionally retain home/session scope. Restoring a view never submits a draft or opens a worker automatically.
