@@ -33,6 +33,8 @@ export default class SmartMateBoard extends View {
     this.requestEditor.on("change",(_event,cx)=>{this.saveInboxDraft();cx.notify();});
     this.decisionEditor=EditorState.new({language:"md",value:""});
     this.decisionEditor.on("change",(_event,cx)=>cx.notify());
+    this.historyId=InputState.new({placeholder:"Task ID, including archived tasks"});
+    this.historyId.on("submit",(_e,cx)=>cx.spawn(taskCx=>this.loadHistory({id:this.historyId.value()},taskCx)));
     if(checking())return;
     run("smart-mate-context.refresh");
     cx.spawn(async taskCx=>{for(;;){
@@ -42,6 +44,10 @@ export default class SmartMateBoard extends View {
       if(command==="back"){this.selected=null;this.mode="tasks";}
       if(command==="catchup"){this.mode="catchup";this.selected=null;}
       if(command==="homes"){this.mode="homes";this.selected=null;}
+      if(command==="history"){
+        const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===this.selected);
+        this.mode="history";this.selected=null;if(row)await this.loadHistory(row,taskCx);
+      }
       if(command==="preview-decision"){
         const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===this.selected);
         if(row?.holdKind==="captain")await this.previewDecision(row,taskCx);
@@ -81,6 +87,30 @@ export default class SmartMateBoard extends View {
     setShared("smartmate.activeTaskHomes",{...(shared("smartmate.activeTaskHomes")??{}),[source.machine]:source.home});
     if(id)setShared("smartmate.taskOpenRequest",{source:sourceIdentity(source),id});
     this.mode="tasks";run("smart-mate-context.refresh");
+  }
+  async loadHistory(row,cx){
+    if(this.actionBusy||!this.source())return;
+    const source=this.source();this.historyId.set_value(row.id);this.historyResult=null;this.historyMessage="Reading ledger events…";this.actionBusy=true;cx.notify();
+    try{const value=await firstmateAction(source,{action:"history",task:row.id},()=>this.source());
+      if(sourceIdentity(source)===sourceIdentity(this.source())){this.historyResult=value.history;this.historyMessage="";}
+    }catch(error){this.historyMessage=error.message;}finally{this.actionBusy=false;cx.notify();}
+  }
+  historyView(t){
+    const history=this.historyResult;
+    return v_flex().px(12).pb(12).gap(8).flex_1().min_h(0).overflow_y_scrollbar()
+      .child(this.button("history-back","← Back to tasks",(_e,cx)=>{this.mode="tasks";cx.notify();},t))
+      .child(div().text_size(14).font_semibold().child("Task history"))
+      .child(Input.new(this.historyId).h(30).px(8).bg(t.background).border_1().border_color(t.input).rounded(4).text_size(11))
+      .child(this.button("history-load","Read history",(_e,cx)=>cx.spawn(taskCx=>this.loadHistory({id:this.historyId.value()},taskCx)),t).disabled(this.actionBusy))
+      .child(div().text_size(11).text_color(t.muted).whitespace_normal().child(this.historyMessage??""))
+      .when(Boolean(history),el=>el
+        .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(history.enabled?"Historical events only. Recording does not reconstruct a complete past history.":"Fleet ledger recording is disabled for this home."))
+        .when(history.truncated||history.malformed,content=>content.child(div().text_size(10).text_color(t.blocked).whitespace_normal().child("History is bounded; older or malformed records were omitted.")))
+        .when(!history.events.length,content=>content.child(div().text_size(12).text_color(t.muted).child("No recorded events for this task yet.")))
+        .children([...history.events].reverse().map((event,index)=>v_flex().id("history-event-"+index).p(10).gap(5).bg(t.chrome).rounded(5).flex_none()
+          .child(div().text_size(11).font_semibold().child(event.event.replace("task.","").replaceAll("_"," ")))
+          .child(div().text_size(10).text_color(t.dim).child(new Date(event.ts*1000).toISOString()))
+          .child(div().text_size(11).whitespace_normal().child([event.state,event.text,event.pr,event.via].filter(Boolean).join(" · "))))));
   }
   saveInboxDraft(){if(this.source())localStorage.setItem(this.draftKey(),JSON.stringify({text:this.requestEditor.value(),attempt:this.inboxAttempt??null}));}
   async loadInbox(cx){
@@ -255,6 +285,7 @@ export default class SmartMateBoard extends View {
         this.worker(row,config,t),
         this.button("smartmate-copy-task","Copy task ID",(_event,cx)=>cx.write_to_clipboard(row.id),t),
       ]).when(Boolean(safePrUrl(row.pr)),el=>el.child(this.button("smartmate-task-pr","Open PR",(_event,cx)=>cx.open_url(safePrUrl(row.pr)),t))))
+      .child(this.button("task-history","History",(_e,cx)=>{this.mode="history";this.selected=null;cx.spawn(taskCx=>this.loadHistory(row,taskCx));cx.notify();},t))
       .when(Boolean(row.reason),el=>el.child(div().text_size(11).text_color(t.blocked).whitespace_normal().child(row.reason)))
       .child(section("CURRENT OBSERVATION",v_flex().gap(7)
         .child(field("Task state",labels[row.status]??row.status??"Unknown"))
@@ -292,7 +323,7 @@ export default class SmartMateBoard extends View {
     const t=theme(),config=this.source(),fleet=shared("smartmate.fleetSnapshot"),runtime=shared("smartmate.snapshot");
     const key=config?`${config.machine}:${config.home}`:"";
     if(key!==this.sourceKey){this.sourceKey=key;this.selected=null;this.filter="attention";this.search.set_value("");this.mode="tasks";this.inbox=null;this.actionMessage="";this.decisionMessage="";this.reviewMessage="";this.decisionPreview=null;this.inboxAttempt=null;
-      try{const draft=JSON.parse(localStorage.getItem(this.draftKey())??"null");this.inboxAttempt=draft?.attempt??null;this.requestEditor.set_value(draft?.text??"");}catch{this.requestEditor.set_value("");}}
+      this.historyResult=null;this.historyId.set_value("");try{const draft=JSON.parse(localStorage.getItem(this.draftKey())??"null");this.inboxAttempt=draft?.attempt??null;this.requestEditor.set_value(draft?.text??"");}catch{this.requestEditor.set_value("");}}
     const board=taskBoard(fleet,runtime,config),fresh=fleetFresh(fleet,config);
     const open=shared("smartmate.taskOpenRequest");
     if(open?.source===sourceIdentity(config)&&board.rows.some(row=>row.id===open.id)){this.selected=open.id;setShared("smartmate.taskOpenRequest",null);}
@@ -325,6 +356,8 @@ export default class SmartMateBoard extends View {
         .child(this.button("smartmate-catchup",`Since last review (${changes.length})`,(_e,cx)=>{this.mode="catchup";cx.notify();},t))))
       .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
         .child(this.button("smartmate-all-homes","All homes / secondmates",(_e,cx)=>{this.mode="homes";cx.notify();},t))))
+      .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
+        .child(this.button("history-lookup","History lookup",(_e,cx)=>{this.mode="history";this.historyResult=null;cx.notify();},t))))
       .when(Boolean(config)&&(!fresh||reading),el=>el.child(div().mx(12).mb(8).p(8).rounded(4).bg(t.chrome)
         .text_size(10.5).text_color(t.muted).whitespace_normal()
         .child(reading?"Refreshing official backlog… Last observation remains visible."
@@ -343,6 +376,7 @@ export default class SmartMateBoard extends View {
       .when(this.mode==="inbox",el=>el.child(this.inboxView(t)))
       .when(this.mode==="catchup",el=>el.child(this.catchupView(board,config,fresh,t)))
       .when(this.mode==="homes",el=>el.child(this.homesView(t)))
+      .when(this.mode==="history",el=>el.child(this.historyView(t)))
       .when(!selected&&this.mode==="tasks",el=>el.child(v_flex().id("smartmate-task-list").px(12).pb(10).gap(6).flex_1().min_h(0).overflow_y_scrollbar()
         .children(visible.map(row=>v_flex().id("task-"+row.id).p(10).gap(6).flex_none().rounded(5).border_1().border_color(t.border).bg(t.chrome)
           .hover(item=>item.bg(t.hover)).cursor_pointer().accessibility_label("Task details: "+row.title)

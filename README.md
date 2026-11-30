@@ -75,3 +75,4 @@ Primary references: [Herdr](https://herdr.dev/), [Firstmate](https://github.com/
 
 - Files right-click now includes Open in VSCode for the clicked file or folder, preserving its local/SSH execution host and rejecting workspace changes.
 - All homes / secondmates consolidates the explicitly configured homes on the selected machine. Each task retains its origin; opening it switches to that home before any action. Freshness and unavailable homes are shown independently.
+- Task history reads the durable Firstmate event ledger, including tasks whose worker no longer exists. Historical events remain separate from current state; duplicate delivery, partial files and bounded history are handled explicitly. History lookup also accepts archived task IDs.
