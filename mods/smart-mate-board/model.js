@@ -164,3 +164,17 @@ export function consolidatedHomes(cache,config,machine,runtime,now=Date.now()){
       rows:board.rows.map(row=>({...row,key:JSON.stringify([source.machine,source.home,row.id]),origin:source})),warnings:board.warnings};
   });
 }
+
+export function artifactTaskFor(board,runtime,config,focus,preferred=null,now=Date.now()){
+  if(!config)return null;
+  const selected=board.rows.find(row=>row.id===preferred&&(!row.origin||sourceIdentity(row.origin)===sourceIdentity(config)));
+  if(selected)return selected;
+  if(!config||!usableSnapshot(runtime,config.machine,config.home,now)||!focus?.terminal)return null;
+  return board.rows.find(row=>boardAddress(row,runtime,config,now)===focus.terminal)??null;
+}
+
+export function logicalPanel(body,toolSection="edit",taskView="tasks"){
+  if(body?.active==="tasks")return taskView==="artifacts"?"artifacts":"tasks";
+  if(body?.active==="tools")return toolSection;
+  return body?.active??null;
+}

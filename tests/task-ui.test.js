@@ -1,0 +1,103 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import {readFileSync} from "node:fs";
+import * as model from "../src/tasks.js";
+
+function element(type="element"){
+  const node={type,props:{},content:[]};let proxy;
+  proxy=new Proxy(node,{get(target,key){if(key in target)return target[key];return (...args)=>{
+    if(key==="child")target.content.push(args[0]);else if(key==="children")target.content.push(...args[0]);
+    else if(key==="when"){if(args[0])args[1](proxy);}else target.props[key]=args.length===1?args[0]:args;return proxy;
+  };}});return proxy;
+}
+function nodes(node){return node&&typeof node==="object"?[node,...node.content.flatMap(nodes)]:[];}
+function text(node){return typeof node==="string"?node:node?.content?.map(text).join(" ")??"";}
+function load(file,className,context){const source=readFileSync(file,"utf8").replace(/^import[\s\S]*?;\r?\n/gm,"").replace("export default class "+className,"class "+className);vm.runInNewContext(source+"\nglobalThis.Subject="+className+";",context);return new context.Subject();}
+function fixture(){
+  const source={machine:"dev",home:"/fixture/home",session:"default"};
+  const rows=[{id:"a",title:"Worker A",group:"in_progress",backend:"hc",worktree:"/work/a",generation:"g1",status:"working",stateSource:"pane"},
+    {id:"b",title:"Held task B",group:"attention",backend:"herdr",worktree:"/work/b",status:"unknown",stateSource:"none",holdKind:"captain"}];
+  const profiles=[4200,4201].map(port=>({id:"web-"+port,url:`http://127.0.0.1:${port}/`,label:"Web "+port,...source,worktree:rows[0].worktree}));
+  const props={firstmate:source,previewProfiles:profiles};
+  const runtime={machine:"dev",home:source.home,receivedAt:Date.now(),tasks:[{id:"a",backend:"hc",worktree:"/work/a",spawn_gen:"g1",session:"default",terminal:"t1",verified:true}]};
+  const body={id:"panel-body",active:"tasks"},panel={id:"panel",hidden:false,children:[body]},tree={children:[panel,{id:"sidebar",size:{px:268}}]};
+  const shared={"smartmate.taskView":"tasks","smartmate.snapshot":runtime},calls=[],opened=[],pending=[];let focus={space:"s",tab:"tab",terminal:"dev/t1"};
+  const context={...model,View:class{},div:()=>element(),v_flex:()=>element(),h_flex:()=>element(),svg:()=>element(),image:()=>element(),Editor:{new:()=>element()},EditorState:{new:({value})=>({value:()=>value,release:()=>{}})},Input:{new:()=>element()},
+    props:()=>props,shared:key=>shared[key],setShared:(key,value)=>shared[key]=value,spaces:()=>[{id:"s",machine:"dev"}],focused:()=>focus,layout:()=>tree,window:()=>({visible:true}),appHome:()=>"/client",
+    taskBoard:()=>({official:true,rows,warnings:[]}),fleetFresh:()=>true,
+    run:(command,args)=>{calls.push({command,args});if(command==="layout.select")body.active=args.child;if(command==="layout.show")panel.hidden=false;if(command==="layout.hide")panel.hidden=true;},
+    firstmateAction:async(_source,request)=>{calls.push(request);return request.action==="resources"?{resources:{items:[],warnings:[],data:{outcome:"fixture verified"}}}:{service:{identity:"fixture"}};},
+    exec:async()=>({code:0,stdout:JSON.stringify({reachable:true,status:200})}),localStorage:{getItem:()=>null,setItem:()=>{}}};
+  const view=load("mods/smart-mate-board/main.js","SmartMateBoard",context);view.source=()=>source;view.selected="a";view.sourceKey="dev:"+source.home;view.search={value:()=>""};
+  const cx={notify:()=>{},open_url:url=>opened.push(url),spawn:fn=>pending.push(fn(cx))};
+  const theme={foreground:"white",muted:"gray",dim:"gray",chrome:"black",background:"black",border:"gray",accent:"white",selected:"gray"};
+  const find=(node,id)=>nodes(node).find(item=>item.props.id===id),flush=async()=>{await Promise.all(pending.splice(0));};
+  return {source,rows,profiles,props,runtime,shared,calls,opened,cx,context,view,theme,find,flush,body,panel,setFocus:value=>focus=value};
+}
+
+test("preview cards retain independent checks, show feedback, and open expired previews after rechecking",async()=>{
+  const f=fixture(),{view,rows,profiles,cx,theme,find,opened,calls,flush}=f;
+  let page=view.previewsView(rows[0],f.source,theme);
+  find(page,"preview-check-0").props.on_click({},cx);
+  page=view.previewsView(rows[0],f.source,theme);assert.match(text(find(page,"preview-status-0")),/Checking/);await flush();
+  page=view.previewsView(rows[0],f.source,theme);assert.match(text(find(page,"preview-status-0")),/Ready/);assert.equal(opened.length,0);
+  find(page,"preview-check-1").props.on_click({},cx);await flush();
+  page=view.previewsView(rows[0],f.source,theme);assert.match(text(find(page,"preview-status-0")),/Ready/);assert.match(text(find(page,"preview-status-1")),/Ready/);
+  find(page,"preview-open-0").props.on_click({},cx);await flush();assert.equal(opened[0],profiles[0].url);
+  view.previewStates[view.previewStateKey(rows[0],f.source,profiles[1])].at=Date.now()-31000;
+  const count=calls.filter(call=>call.action==="preview_check").length;
+  find(page,"preview-open-1").props.on_click({},cx);await flush();
+  assert.equal(calls.filter(call=>call.action==="preview_check").length,count+1);assert.equal(opened[1],profiles[1].url);
+});
+
+test("unverified preview opening checks automatically and displays failures without launching a browser",async()=>{
+  const f=fixture();f.context.exec=async()=>({code:0,stdout:JSON.stringify({reachable:false,error:"ECONNREFUSED"})});
+  const page=f.view.previewsView(f.rows[0],f.source,f.theme);assert.equal(f.find(page,"preview-open-0").props.disabled,false);
+  f.find(page,"preview-open-0").props.on_click({},f.cx);await f.flush();assert.equal(f.opened.length,0);
+  const updated=f.view.previewsView(f.rows[0],f.source,f.theme);assert.match(text(f.find(updated,"preview-status-0")),/ECONNREFUSED/);
+});
+
+test("browser handoff errors are reported on the preview card rather than swallowed",async()=>{
+  const f=fixture();f.cx.open_url=()=>{throw new Error("No browser handler");};
+  const page=f.view.previewsView(f.rows[0],f.source,f.theme);
+  f.find(page,"preview-open-0").props.on_click({},f.cx);await f.flush();
+  assert.match(text(f.find(f.view.previewsView(f.rows[0],f.source,f.theme),"preview-status-0")),/No browser handler/);
+  assert.equal(f.opened.length,0);
+});
+
+test("Artifacts and Tasks share the same panel and toolbar toggles migrate legacy artifact views",()=>{
+  const f=fixture(),chrome=load("mods/smart-mate-chrome/main.js","SmartMateChrome",f.context);
+  chrome.toggle("artifacts");assert.equal(f.body.active,"tasks");assert.equal(f.shared["smartmate.taskView"],"artifacts");assert.equal(f.shared["smartmate.artifactIntent"].preferTask,true);
+  chrome.toggle("artifacts");assert.equal(f.panel.hidden,true);
+  chrome.toggle("artifacts");assert.equal(f.shared["smartmate.artifactIntent"].resume,true);
+  chrome.toggle("tasks");assert.equal(f.panel.hidden,false);assert.equal(f.shared["smartmate.taskView"],"tasks");
+  f.body.active="tools";f.shared["smartmate.toolSection"]="artifacts";
+  chrome.toggle("artifacts");assert.equal(f.body.active,"tasks");assert.equal(f.panel.hidden,false);
+});
+
+test("Artifacts prefers an explicitly inspected task and reuses its existing resource renderer",async()=>{
+  const f=fixture();f.shared["smartmate.taskView"]="artifacts";f.shared["smartmate.artifactIntent"]={id:"open",preferTask:true};f.view.selected="b";
+  f.view.refreshArtifactSelection(f.cx);await f.flush();assert.equal(f.view.artifactTaskId,"b");
+  assert.equal(f.calls.find(call=>call.action==="resources").task,"b");
+  f.shared["smartmate.artifactIntent"]={id:"reopen",resume:true};f.view.refreshArtifactSelection(f.cx);await f.flush();assert.equal(f.view.artifactTaskId,"b");
+  const rendered=[];f.view.resourcesView=row=>{rendered.push(row.id);return element("shared-resources");};
+  f.view.artifactsPage({rows:f.rows},f.source,true,f.theme);f.view.detail(f.rows[1],{rows:f.rows},f.source,f.theme);
+  assert.deepEqual(rendered,["b","b"]);
+  f.setFocus({space:"s",tab:"tab",terminal:"dev/t1"});f.view.artifactTerminal="dev/t2";f.view.refreshArtifactSelection(f.cx);await f.flush();assert.equal(f.view.artifactTaskId,"a");
+});
+
+test("late attachment responses cannot populate a different selected artifact task",async()=>{
+  const f=fixture();f.shared["smartmate.taskView"]="artifacts";f.view.artifactTaskId="b";
+  let finish;f.context.firstmateAction=()=>new Promise(resolve=>finish=resolve);
+  const operation=f.view.loadResources(f.rows[1],f.cx);f.view.artifactTaskId="a";finish({resources:{items:[{name:"private B"}],warnings:[]}});await operation;
+  assert.equal(f.view.taskResources,undefined);
+});
+
+test("standalone Artifacts previews use their chosen task without changing the inspected Tasks card",async()=>{
+  const f=fixture();f.shared["smartmate.taskView"]="artifacts";f.view.artifactTaskId="b";f.view.selected="a";
+  f.context.firstmateAction=async()=>({preview:{kind:"text",text:"Verified report for B",sha256:"fixture"}});
+  await f.view.previewResource(f.rows[1],{key:"report-b",sha256:"fixture"},f.cx);
+  assert.equal(f.view.resourcePreview.kind,"text");assert.equal(f.view.resourceText.value(),"Verified report for B");
+  assert.equal(f.view.resourcePreview.key,f.view.resourceKey(f.rows[1],f.source));assert.equal(f.view.selected,"a");
+});

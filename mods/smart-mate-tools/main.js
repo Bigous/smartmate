@@ -192,20 +192,6 @@ export default class SmartMateTools extends View {
       this.message = `${target.machine}: load ${status.load1} · ${status.free_gib} GiB free`;
     });
   }
-  async artifactPreview(artifact, cx) {
-    await this.operation(cx, async () => {
-      const target = this.target();
-      if (!/^[a-f0-9]{64}$/.test(artifact.previewSha256 ?? "")) throw new Error("Artifact preview hash is missing");
-      const file = `${target.folder}/${artifact.preview}`;
-      const action = fileAction(target, file);
-      const program = "import pathlib,sys,hashlib; r=pathlib.Path(sys.argv[1]).resolve(); p=pathlib.Path(sys.argv[2]).resolve(); assert r in p.parents; assert p.stat().st_size<16777216; print(hashlib.sha256(p.read_bytes()).hexdigest())";
-      const result = await exec("python3", ["-c", program, target.folder, file], { on: target.machine, timeout: 10000 });
-      if (result.code !== 0 || result.stdout.trim() !== artifact.previewSha256) throw new Error("Artifact preview differs from its recorded revision");
-      if (!sameTarget(target, this.target())) throw new Error("Worker context changed");
-      await exec("node", [`${appHome()}/mods/smart-mate-tools/launch-code.mjs`, action.command, ...action.args], { timeout: 15000 });
-      this.message = "Verified artifact preview launch requested.";
-    });
-  }
   render() {
     const t=theme();
     const section=shared("smartmate.toolSection")??"edit";
@@ -288,15 +274,9 @@ export default class SmartMateTools extends View {
         .child(button("smartmate-health","Check workspace host",cx=>this.health(cx)))
         .children(bound?(props()?.taskContext?.runbooks??[]).map((entry,index)=>button("smartmate-runbook-"+index,entry.label,cx=>this.runbook(entry,cx))):[]);
     }else{
-      content=v_flex().flex_1().min_h(0).px(12).py(12).gap(10).overflow_y_scrollbar()
-        .children(bound?(manifest.artifacts??[]).map((artifact,index)=>v_flex().p(12).gap(8).rounded(6).border_1().border_color(t.border)
-          .child(h_flex().gap(8).items_center().child(svg("mods/smart-mate-chrome/artifacts.svg").size(18).text_color(t.accent))
-            .child(div().text_size(12).font_semibold().child(artifact.name)))
-          .child(div().text_size(10).text_color(t.muted).child(artifact.app+" · native + preview"))
-          .child(div().text_size(11).text_color(t.muted).child(artifact.verification))
-          .child(div().text_size(10).text_color(t.dim).tooltip(artifact.sha256??"").child("SHA-256 "+(artifact.sha256??"").slice(0,12)))
-          .when(Boolean(artifact.preview&&artifact.previewSha256),el=>el.child(button("smartmate-artifact-"+index,"Open preview",cx=>this.artifactPreview(artifact,cx),true)))):[])
-        .when(!bound||!manifest.artifacts?.length,el=>el.child(empty("artifacts","No artifacts yet","Sources and previews will appear together.")));
+      content=v_flex().flex_1().min_h(0).p(12).gap(8)
+        .child(empty("artifacts","Artifacts moved","Use the unified task artifact viewer from the toolbar."))
+        .child(button("smartmate-artifacts-moved","Open unified Artifacts",()=>run("smart-mate-chrome.artifacts")));
     }
     return v_flex().id("smartmate-tools").size_full().min_h(0).min_w(0).bg(t.surface).text_color(t.foreground)
       .child(h_flex().h(40).px(12).flex_none().items_center().gap(8).border_b(1).border_color(t.border)

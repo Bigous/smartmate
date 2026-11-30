@@ -38,6 +38,16 @@ three ledger events. No process restart or coordinator message was required.
 
 ## Reports, artifacts and data
 
+The toolbar Artifacts tab and task details now use the same owned resource
+renderer, reader, preview cache and revision checks. Artifacts keeps the
+explicitly inspected task when opened from task details, otherwise associates
+a freshly verified focused worker or presents a source-scoped task chooser.
+Held/completed tasks remain selectable without a live worker. A terminal,
+home, worktree or task-generation change cannot apply a late result elsewhere.
+Task details and Artifacts use the same board instance and toolbar controller;
+the former VS Code-only artifact renderer is retired. Saved legacy views are
+routed to the unified viewer.
+
 The task's own data directory supplies report.md/visual-review.md when present.
 An identity-checked worktree .smartmate/context.json supplies native/preview
 artifact pairs and whitelisted DBX receipt fields. Arbitrary commands from that
@@ -79,6 +89,20 @@ the user's existing long validation was in progress. Fixtures exercised durable
 replay, exact cwd, stale anchors, nonzero exit, missing executable and timeout.
 
 ## Application previews
+
+Each preview now has its own checking/ready/error state and inline feedback.
+Checking one does not erase another preview's proof. Open application uses a
+fresh proof or automatically checks/rechecks before requesting the browser;
+an expired check no longer produces a silent no-op. HTTP failures and browser
+handoff errors remain visible on the affected card. Checking alone does not
+open a browser. These callbacks are exercised with a fake opener/transport.
+
+The unification/preview-button correction passed 33 Windows Node tests and
+changed-module native checks. A lab frame showed the unified tab loading a
+real associated report; the existing service identity and client HTTP 200 route
+were re-read successfully. Browser handoff was verified through callback tests
+with a fake opener, not by claiming an observed browser window. No coordinator
+input or service restart was used.
 
 Personal previewProfiles bind a task/worktree to an observed serviceRoot, port,
 URL and accepted status codes. Check preview freshly verifies task identity,

@@ -135,7 +135,23 @@ Preview URLs are configured from observed listeners and checked from the client,
 without starting or restarting shared services. Each of the five improvements
 and the additional Files > Open in VSCode action has its own tested local commit.
 
-## Remaining team and platform questions
+## D019 — One task-resource viewer and actionable preview feedback
+
+**Status: user-requested on 2026-11-30; implemented in the daily layout.** Route
+toolbar Artifacts to the same owned board/resource component as task details,
+preserving explicit inspected task identity or freshly verified focused-worker
+association. Otherwise offer a source-scoped chooser, including held/completed
+tasks. Retire the old VS Code-only renderer and migrate saved legacy views.
+Preserve selection when reopening the same context; reject late cross-task
+responses. Keep one toolbar/controller and board instance.
+
+Application previews keep independent per-mapping state, show progress/errors
+on their own cards and automatically check/recheck when Open application needs
+a fresh proof. Check preview alone does not launch the browser. Browser handoff
+is an observed request, not a claim that a window opened. No service is started
+or restarted by this usability correction.
+
+## Remaining release acceptance
 
 The [execution report](execution-report.md) supplements the initial inventory
 with isolated Core recovery, editing/review backends and DBX/Craft fixture

@@ -3,7 +3,7 @@ import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, focused, machines, terminals, shared, props, theme, run, layout,
   openOverlay, checking, nextCommand, setShared, setWindowTitle, window, settings } from "herdr";
 import { resolveTarget } from "./target.js";
-import { taskSource, sourceIdentity, attentionSummary } from "./tasks.js";
+import { taskSource, sourceIdentity, attentionSummary, logicalPanel } from "./tasks.js";
 
 function find(node,id) { if(!node)return null;if(node.id===id)return node;for(const child of node.children??[]){const result=find(child,id);if(result)return result;} }
 const panels=[ ["tasks","Tasks","tasks"], ["files","Files","files"], ["edit","Editor","edit"],
@@ -19,6 +19,11 @@ export default class SmartMateChrome extends View {
     this.autoCollapsed=Boolean(shared("smartmate.sidebarAuto"));
     this.manualSidebar=Boolean(shared("smartmate.sidebarManual"));
     setWindowTitle("SmartMate");
+    if(find(layout(),"panel-body")?.active==="tools"&&shared("smartmate.toolSection")==="artifacts"){
+      setShared("smartmate.taskView","artifacts");
+      setShared("smartmate.artifactIntent",{id:Date.now()+"-migrated",preferTask:false});
+      run("layout.select",{stack:"panel-body",child:"tasks"});
+    }
     cx.spawn(async taskCx=>{for(;;){const command=await nextCommand();
       if(panels.some(([id])=>id===command))this.toggle(command);
       if(command==="sidebar")this.sidebar();
@@ -41,9 +46,9 @@ export default class SmartMateChrome extends View {
   }
   toggle(id) {
     const root=layout(), panel=find(root,"panel"), body=find(root,"panel-body");
-    const tool=["edit","review","data","artifacts"].includes(id);
-    const selected=body?.active==="tools"?(shared("smartmate.toolSection")??"edit"):body?.active;
-    if(!panel?.hidden&&selected===id) {
+    const tool=["edit","review","data"].includes(id);
+    const selected=logicalPanel(body,shared("smartmate.toolSection")??"edit",shared("smartmate.taskView")??"tasks");
+    if(!panel?.hidden&&selected===id&&!(id==="artifacts"&&body?.active==="tools")) {
       const restore=this.autoCollapsed;this.sidebarState(false,true);
       run("layout.hide",{id:"panel"});
       if(restore)run("layout.show",{id:"sidebar"});
@@ -52,13 +57,15 @@ export default class SmartMateChrome extends View {
     if(panel?.hidden)this.sidebarState(this.autoCollapsed,false);
     if(this.width-(find(root,"sidebar")?.size?.px??268)<720&&!this.manualSidebar&&!find(root,"sidebar")?.hidden){this.sidebarState(true,false);run("layout.hide",{id:"sidebar"});}
     if(tool)setShared("smartmate.toolSection",id);
+    if(id==="tasks"||id==="artifacts")setShared("smartmate.taskView",id);
+    if(id==="artifacts")setShared("smartmate.artifactIntent",{id:Date.now()+"-"+Math.random(),preferTask:!panel?.hidden&&selected==="tasks",resume:Boolean(panel?.hidden&&selected==="artifacts")});
     if(id==="tasks"){
       const machine=spaces().find(item=>item.id===focused()?.space)?.machine;
       const source=taskSource(props()??{},machine,shared("smartmate.activeTaskHomes")??{}),seen=shared("smartmate.attentionSeen")??{};
       const summary=attentionSummary(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),source,seen);
       if(summary.fresh)setShared("smartmate.attentionSeen",{...seen,[sourceIdentity(source)]:{keys:summary.keys,at:Date.now()}});
     }
-    run("layout.select",{stack:"panel-body",child:tool?"tools":id});
+    run("layout.select",{stack:"panel-body",child:id==="artifacts"?"tasks":tool?"tools":id});
     run("layout.show",{id:"panel"});
   }
   render() {
@@ -66,7 +73,7 @@ export default class SmartMateChrome extends View {
     const tabs=space?.tabs??[], root=layout(), panel=find(root,"panel"), body=find(root,"panel-body");
     const active=tabs.findIndex(tab=>tab.active);
     if(this.activeTab!==tabs[active]?.id){this.activeTab=tabs[active]?.id;if(active>=0)this.scroll.scroll_to_item(active);}
-    const selected=panel?.hidden?null:body?.active==="tools"?(shared("smartmate.toolSection")??"edit"):body?.active;
+    const selected=panel?.hidden?null:logicalPanel(body,shared("smartmate.toolSection")??"edit",shared("smartmate.taskView")??"tasks");
     const compact=this.width<1400, w=window();
     const source=taskSource(props()??{},space?.machine,shared("smartmate.activeTaskHomes")??{});
     const attention=attentionSummary(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),source,shared("smartmate.attentionSeen")??{});

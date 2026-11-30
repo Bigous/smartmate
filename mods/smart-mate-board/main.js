@@ -1,7 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Editor, EditorState } from "gpui-base";
-import { props, theme, run, shared, setShared, nextCommand, checking, spaces, focused, openOverlay, exec, appHome } from "herdr";
-import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity, reviewBaseline, catchupChanges, consolidatedHomes } from "./model.js";
+import { props, theme, run, shared, setShared, nextCommand, checking, spaces, focused, openOverlay, exec, appHome, layout, window } from "herdr";
+import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity, reviewBaseline, catchupChanges, consolidatedHomes, artifactTaskFor } from "./model.js";
 import { firstmateAction } from "./operations.js";
 
 const labels = { working:"Working", parked:"Validation gate", paused:"Paused", done:"Done reported",
@@ -36,6 +36,7 @@ export default class SmartMateBoard extends View {
     this.historyId=InputState.new({placeholder:"Task ID, including archived tasks"});
     this.historyId.on("submit",(_e,cx)=>cx.spawn(taskCx=>this.loadHistory({id:this.historyId.value()},taskCx)));
     if(checking())return;
+    cx.timer.every(500,timerCx=>this.refreshArtifactSelection(timerCx));
     run("smart-mate-context.refresh");
     cx.spawn(async taskCx=>{for(;;){
       const command=await nextCommand();
@@ -59,8 +60,19 @@ export default class SmartMateBoard extends View {
         if(row)await this.refreshReview(row,taskCx);
       }
       if(command==="resources"){
-        const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===this.selected);
+        const id=shared("smartmate.taskView")==="artifacts"?this.artifactTaskId:this.selected;
+        const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===id);
         if(row)await this.loadResources(row,taskCx);
+      }
+      if(command==="preview-resource"){
+        const id=shared("smartmate.taskView")==="artifacts"?this.artifactTaskId:this.selected;
+        const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===id);
+        const item=row&&this.taskResources?.key===this.resourceKey(row,this.source())?this.taskResources.items.find(item=>item.size<=512*1024):null;
+        if(row&&item)await this.previewResource(row,item,taskCx);
+      }
+      if(command==="artifacts"){
+        setShared("smartmate.taskView","artifacts");setShared("smartmate.artifactIntent",{id:Date.now()+"-command",preferTask:true});
+        this.refreshArtifactSelection(taskCx);
       }
       if(command==="runs"||command==="previews"){
         const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===this.selected);
@@ -266,41 +278,128 @@ export default class SmartMateBoard extends View {
 
   reviewKey(row,config){return JSON.stringify([sourceIdentity(config),row.id,row.generation,row.pr,row.prHead]);}
   resourceKey(row,source){return JSON.stringify([sourceIdentity(source),row.id,row.generation,row.worktree]);}
+  resourceTargetIsCurrent(row,source,key=this.resourceKey(row,source)){
+    if(sourceIdentity(source)!==sourceIdentity(this.source()))return false;
+    const id=shared("smartmate.taskView")==="artifacts"?this.artifactTaskId:this.selected;
+    if(id!==row.id)return false;
+    const current=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(item=>item.id===id);
+    return Boolean(current&&this.resourceKey(current,this.source())===key);
+  }
+  refreshArtifactSelection(cx){
+    if(shared("smartmate.taskView")!=="artifacts"||window()?.visible===false)return;
+    const find=(node,id)=>node?.id===id?node:(node?.children??[]).map(child=>find(child,id)).find(Boolean);
+    const tree=layout();if(find(tree,"panel")?.hidden||find(tree,"panel-body")?.active!=="tasks")return;
+    const source=this.source(),focus=focused(),board=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),source);
+    const windowKey=JSON.stringify([sourceIdentity(source),focus?.space,focus?.tab]);
+    const intent=shared("smartmate.artifactIntent");let changed=false;
+    if(intent?.id!==this.artifactIntentId||windowKey!==this.artifactWindowKey){
+      const preferred=intent?.preferTask&&this.sourceKey===`${source?.machine}:${source?.home}`?this.selected:intent?.resume&&windowKey===this.artifactWindowKey?this.artifactTaskId:null;
+      const row=artifactTaskFor(board,shared("smartmate.snapshot"),source,focus,preferred);
+      this.artifactTaskId=row?.id??null;this.artifactChoosing=false;this.artifactRequestedKey=null;
+      this.artifactIntentId=intent?.id;this.artifactWindowKey=windowKey;this.artifactTerminal=focus?.terminal;changed=true;
+    }else if(focus?.terminal&&focus.terminal!==this.artifactTerminal){
+      this.artifactTerminal=focus.terminal;this.artifactTaskId=artifactTaskFor(board,shared("smartmate.snapshot"),source,focus)?.id??null;
+      this.artifactChoosing=false;this.artifactRequestedKey=null;changed=true;
+    }
+    if(!this.artifactTaskId&&!this.artifactChoosing){const row=artifactTaskFor(board,shared("smartmate.snapshot"),source,focus);if(row){this.artifactTaskId=row.id;changed=true;}}
+    const row=board.rows.find(item=>item.id===this.artifactTaskId);
+    if(this.artifactTaskId&&!row){this.artifactTaskId=null;this.artifactChoosing=true;changed=true;}
+    if(row&&!this.actionBusy){
+      const key=this.resourceKey(row,source);
+      if(this.artifactRequestedKey!==key){this.artifactRequestedKey=key;
+        if(this.taskResources?.key!==key)cx.spawn(taskCx=>this.loadResources(row,taskCx));
+      }
+    }
+    if(changed)cx.notify();
+  }
+  artifactsPage(board,config,fresh,t){
+    const row=board.rows.find(item=>item.id===this.artifactTaskId);
+    return v_flex().id("smartmate-artifacts-page").size_full().min_h(0).bg(t.surface).text_color(t.foreground)
+      .child(h_flex().h(40).px(12).gap(8).items_center().flex_none().border_b(1).border_color(t.border)
+        .child(div().text_size(13).font_semibold().child("Artifacts"))
+        .child(div().flex_1())
+        .child(div().id("artifacts-close").size(26).text_size(18).tooltip("Close Artifacts").on_click(()=>run("smart-mate-chrome.artifacts")).child("×")))
+      .child(div().px(12).py(8).text_size(11).text_color(t.muted).truncate().tooltip(config?.home??"")
+        .child(config?`Firstmate · ${config.label??config.machine}`:"Select a configured remote workspace"))
+      .when(Boolean(config)&&!fresh,el=>el.child(div().px(12).pb(8).text_size(10).text_color(t.blocked).whitespace_normal()
+        .child("Task inventory is stale or unavailable. Refresh before choosing another task.")))
+      .child(v_flex().px(12).pb(12).gap(9).flex_1().min_h(0).overflow_y_scrollbar()
+        .when(Boolean(row),el=>el
+          .child(div().text_size(14).font_semibold().whitespace_normal().child(row.title))
+          .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(row.id+(row.worktree?"\n"+row.worktree:"")))
+          .child(h_flex().gap(5).flex_wrap()
+            .child(this.button("artifacts-change-task","Choose another task",(_e,cx)=>{this.artifactTaskId=null;this.artifactChoosing=true;this.artifactRequestedKey=null;cx.notify();},t))
+            .child(this.button("artifacts-task-details","Task details",()=>{this.selected=row.id;this.mode="tasks";setShared("smartmate.taskView","tasks");},t)))
+          .child(this.resourcesView(row,config,t)))
+        .when(!row,el=>el
+          .child(div().text_size(12).whitespace_normal().child(config?"Choose a task to view its reports, native files, previews and data receipts.":"Select a remote workspace with a configured Firstmate source."))
+          .when(Boolean(config),body=>body
+            .child(Input.new(this.search).h(30).px(8).bg(t.background).border_1().border_color(t.input).rounded(4).text_size(11))
+            .child(h_flex().gap(5).flex_wrap()
+              .child(this.button("artifacts-refresh-tasks","Refresh tasks",()=>run("smart-mate-context.refresh"),t))
+              .child(this.button("artifacts-switch-home","Choose home",()=>{this.mode="homes";this.selected=null;setShared("smartmate.taskView","tasks");},t)))
+            .children(filterTasks(board.rows,this.search.value()).map((item,index)=>v_flex().id("artifact-task-"+index).p(9).gap(4).bg(t.chrome).rounded(4).flex_none().cursor_pointer()
+              .on_click((_e,cx)=>{this.artifactTaskId=item.id;this.artifactChoosing=false;this.artifactRequestedKey=null;this.refreshArtifactSelection(cx);cx.notify();})
+              .child(div().text_size(12).whitespace_normal().child(item.title))
+              .child(div().text_size(10).text_color(t.muted).truncate().child(item.id+" · "+item.group.replaceAll("_"," ")))))
+            .when(!filterTasks(board.rows,this.search.value()).length,body=>body.child(div().text_size(11).text_color(t.muted).whitespace_normal().child("No matching tasks. Refresh this inventory or choose another home."))))));
+  }
   configuredRunbooks(row){const source=this.source();return (props()?.runbooks??[]).filter(entry=>entry.machine===source?.machine&&entry.home===source?.home&&entry.worktree===row.worktree&&(!entry.taskId||entry.taskId===row.id));}
   configuredPreviews(row){const source=this.source();return (props()?.previewProfiles??[]).filter(entry=>entry.machine===source?.machine&&entry.home===source?.home&&entry.worktree===row.worktree&&(!entry.taskId||entry.taskId===row.id));}
-  async checkPreview(row,profile,cx){
-    if(this.actionBusy||!this.configuredPreviews(row).includes(profile))return;
-    const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;this.previewMessage="Checking task service identity and client route…";this.previewKey=key;cx.notify();
+  previewStateKey(row,source,profile){return JSON.stringify([this.resourceKey(row,source),profile.id,profile.url,profile.port,profile.serviceRoot,profile.expectedStatus??[200]]);}
+  previewIsCurrent(row,source,key){
+    if(sourceIdentity(source)!==sourceIdentity(this.source())||this.selected!==row.id)return false;
+    const latest=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(item=>item.id===row.id);
+    return Boolean(latest&&this.resourceKey(latest,this.source())===key);
+  }
+  async checkPreview(row,profile,cx,openAfter=false){
+    const source=this.source(),key=this.resourceKey(row,source),stateKey=this.previewStateKey(row,source,profile);
+    this.previewStates??={};
+    if(this.actionBusy){this.previewStates[stateKey]={phase:"error",message:"Another task action is running. Try again when it finishes."};cx.notify();return;}
+    if(!this.configuredPreviews(row).includes(profile)){this.previewStates[stateKey]={phase:"error",message:"Preview mapping changed. Reopen this task."};cx.notify();return;}
+    this.actionBusy=true;this.previewStates[stateKey]={phase:"checking",opening:openAfter,message:openAfter?"Checking this preview before opening it…":"Checking this service and the client route…"};cx.notify();
     try{
       const value=await firstmateAction(source,{action:"preview_check",task:row.id,generation:row.generation,root:row.worktree,profile},()=>this.source());
       const result=await exec("node",[`${appHome()}/mods/smart-mate-board/probe-preview.mjs`,profile.url],{timeout:7000});
       if(result.code!==0)throw new Error("Client preview probe failed");
       const route=JSON.parse(result.stdout);
-      if(sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id){
-        this.previewProof={key,profileId:profile.id,service:value.service,route,at:Date.now()};
-        this.previewMessage=route.reachable?`Client route HTTP ${route.status}. Service belongs to this task.`:"Service identity verified, but the client route is unavailable: "+route.error;
-      }
-    }catch(error){this.previewProof=null;this.previewMessage=error.message;}finally{this.actionBusy=false;cx.notify();}
+      if(!route.reachable)throw new Error("This preview is unreachable from the client: "+route.error);
+      if(!(profile.expectedStatus??[200]).includes(route.status))throw new Error("Preview returned HTTP "+route.status+" instead of its configured status.");
+      if(!this.previewIsCurrent(row,source,key)){this.previewStates[stateKey]={phase:"error",message:"Task context changed. Check the current preview again."};return;}
+      this.previewStates[stateKey]={phase:"ready",message:"Ready · HTTP "+route.status,service:value.service,route,at:Date.now()};
+      if(openAfter){cx.open_url(profile.url);this.previewStates[stateKey].message="Browser open requested for this preview.";}
+    }catch(error){this.previewStates[stateKey]={phase:"error",message:error.message};}
+    finally{this.actionBusy=false;cx.notify();}
+  }
+  async openPreview(row,profile,cx){
+    const source=this.source(),key=this.resourceKey(row,source),stateKey=this.previewStateKey(row,source,profile);
+    if(!this.configuredPreviews(row).includes(profile)){
+      this.previewStates??={};this.previewStates[stateKey]={phase:"error",message:"Preview mapping changed. Reopen this task."};cx.notify();return;
+    }
+    const state=this.previewStates?.[stateKey];
+    if(!this.actionBusy&&state?.phase==="ready"&&Date.now()-state.at<30000&&this.previewIsCurrent(row,source,key)){
+      try{cx.open_url(profile.url);state.message="Browser open requested for this preview.";}
+      catch(error){this.previewStates[stateKey]={phase:"error",message:"Cannot open the browser: "+error.message};}
+      cx.notify();return;
+    }
+    await this.checkPreview(row,profile,cx,true);
   }
   previewsView(row,config,t){
-    const entries=this.configuredPreviews(row),key=this.resourceKey(row,config);
+    const entries=this.configuredPreviews(row);
     return v_flex().gap(7).min_w(0)
       .when(!entries.length,el=>el.child(div().text_size(11).text_color(t.muted).child("No application preview mapped to this worktree.")))
       .children(entries.map((entry,index)=>{
-        const proof=this.previewProof?.key===key&&this.previewProof.profileId===entry.id?this.previewProof:null;
-        const ready=proof?.route.reachable&&(entry.expectedStatus??[200]).includes(proof.route.status);
-        return v_flex().gap(5).p(8).rounded(4).bg(t.background).flex_none()
+        const state=this.previewStates?.[this.previewStateKey(row,config,entry)];
+        const checking=state?.phase==="checking",ready=state?.phase==="ready"&&Date.now()-state.at<30000;
+        const status=this.actionBusy&&!checking?"Another task action is finishing. Preview controls will be available shortly.":state?.phase==="ready"&&!ready?"Verification expired. Open application will check it again.":state?.message??"Not checked yet. Open application checks this preview before opening it.";
+        return v_flex().gap(6).p(9).rounded(4).bg(t.background).flex_none()
           .child(div().text_size(12).font_semibold().child(entry.label))
           .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(entry.url))
           .child(h_flex().gap(5).flex_wrap()
-            .child(this.button("preview-check-"+index,"Check preview",(_e,cx)=>cx.spawn(taskCx=>this.checkPreview(row,entry,taskCx)),t).disabled(this.actionBusy))
-            .child(this.button("preview-open-"+index,"Open application",(_e,cx)=>{
-              const source=this.source(),latest=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),source).rows.find(item=>item.id===row.id);
-              if(!latest||this.resourceKey(latest,source)!==key||Date.now()-(proof?.at??0)>30000){this.previewMessage="Recheck the preview before opening it.";cx.notify();return;}
-              if(ready)cx.open_url(entry.url);
-            },t).disabled(!ready)));
-      }))
-      .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(this.previewKey===key?this.previewMessage??"":""));
+            .child(this.button("preview-check-"+index,checking?"Checking…":"Check preview",(_e,cx)=>cx.spawn(taskCx=>this.checkPreview(row,entry,taskCx)),t).disabled(this.actionBusy))
+            .child(this.button("preview-open-"+index,checking&&state.opening?"Checking & opening…":"Open application",(_e,cx)=>cx.spawn(taskCx=>this.openPreview(row,entry,taskCx)),t,ready).disabled(this.actionBusy)))
+          .child(div().id("preview-status-"+index).text_size(11).text_color(state?.phase==="error"?t.blocked:ready?t.accent:t.muted).whitespace_normal().child(status));
+      }));
   }
   async loadRuns(row,cx){
     if(this.actionBusy)return;const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;this.runsKey=key;this.runsMessage="Reading durable runbook results…";cx.notify();
@@ -340,14 +439,14 @@ export default class SmartMateBoard extends View {
     if(this.actionBusy)return;
     const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;this.resourcesMessage="Reading task attachments…";this.resourcesKey=key;this.resourcePreview=null;cx.notify();
     try{const value=await firstmateAction(source,{action:"resources",task:row.id,generation:row.generation,root:row.worktree},()=>this.source());
-      if(sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id){this.taskResources={key,...value.resources};this.resourcesMessage="Attachments refreshed.";}
+      if(this.resourceTargetIsCurrent(row,source,key)){this.taskResources={key,...value.resources};this.resourcesMessage="Attachments refreshed.";}
     }catch(error){this.resourcesMessage=error.message;this.taskResources=null;}finally{this.actionBusy=false;cx.notify();}
   }
   async previewResource(row,item,cx){
     if(this.actionBusy)return;
     const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;this.resourcesMessage="Verifying attachment revision…";cx.notify();
     try{const value=await firstmateAction(source,{action:"resource_preview",task:row.id,generation:row.generation,root:row.worktree,key:item.key,sha256:item.sha256},()=>this.source());
-      if(sourceIdentity(source)!==sourceIdentity(this.source())||this.selected!==row.id)return;
+      if(!this.resourceTargetIsCurrent(row,source,key))return;
       if(value.preview.kind==="png"){
         const helper=`${appHome()}/mods/smart-mate-board/cache-preview.mjs`,sha=value.preview.sha256;
         const start=await exec("node",[helper,appHome(),sha,"begin"],{timeout:10000});
@@ -362,7 +461,7 @@ export default class SmartMateBoard extends View {
           cached=await exec("node",[helper,appHome(),sha,"finish",ticket],{timeout:10000});
         }catch(error){await exec("node",[helper,appHome(),sha,"abort",ticket],{timeout:10000}).catch(()=>{});throw error;}
         if(cached.code!==0)throw new Error("Cannot cache verified preview");
-        if(sourceIdentity(source)!==sourceIdentity(this.source())||this.selected!==row.id)return;
+        if(!this.resourceTargetIsCurrent(row,source,key))return;
         this.resourcePreview={key,kind:"png",path:JSON.parse(cached.stdout).path,width:value.preview.width,height:value.preview.height};
       }else{this.resourceText?.release();this.resourceText=EditorState.new({language:"md",readonly:true,value:value.preview.text});this.resourcePreview={key,kind:"text"};}
       this.resourcesMessage="Verified preview; native source remains separate.";
@@ -371,7 +470,7 @@ export default class SmartMateBoard extends View {
   resourcesView(row,config,t){
     const key=this.resourceKey(row,config),resources=this.taskResources?.key===key?this.taskResources:null;
     const preview=this.resourcePreview?.key===key?this.resourcePreview:null;
-    return v_flex().gap(7).min_w(0)
+    return v_flex().gap(7).min_w(0).flex_none()
       .child(this.button("task-resources","Refresh reports / artifacts",(_e,cx)=>cx.spawn(taskCx=>this.loadResources(row,taskCx)),t).disabled(this.actionBusy))
       .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(this.resourcesKey===key?this.resourcesMessage??"":""))
       .when(Boolean(resources),el=>el
@@ -501,6 +600,7 @@ export default class SmartMateBoard extends View {
     if(key!==this.sourceKey){this.sourceKey=key;this.selected=null;this.filter="attention";this.search.set_value("");this.mode="tasks";this.inbox=null;this.actionMessage="";this.decisionMessage="";this.reviewMessage="";this.decisionPreview=null;this.inboxAttempt=null;
       this.historyResult=null;this.historyId.set_value("");try{const draft=JSON.parse(localStorage.getItem(this.draftKey())??"null");this.inboxAttempt=draft?.attempt??null;this.requestEditor.set_value(draft?.text??"");}catch{this.requestEditor.set_value("");}}
     const board=taskBoard(fleet,runtime,config),fresh=fleetFresh(fleet,config);
+    if(shared("smartmate.taskView")==="artifacts")return this.artifactsPage(board,config,fresh,t);
     const open=shared("smartmate.taskOpenRequest");
     if(open?.source===sourceIdentity(config)&&board.rows.some(row=>row.id===open.id)){this.selected=open.id;setShared("smartmate.taskOpenRequest",null);}
     const sourceMatches=Boolean(config&&fleet?.machine===config.machine&&fleet.home===config.home);

@@ -4,6 +4,7 @@ import { taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks } from "../
 import { attentionSummary, sourceIdentity } from "../src/tasks.js";
 import { reviewBaseline, catchupChanges } from "../src/tasks.js";
 import { taskSource, taskSources, consolidatedHomes } from "../src/tasks.js";
+import { artifactTaskFor } from "../src/tasks.js";
 
 const config={machine:"dev",home:"/srv/fm",session:"default"};
 const task=(id,state="working")=>({id,backend:"hc",spawn_gen:"generation-a",current_state:{state,source:"run-step"},
@@ -56,6 +57,18 @@ test("consolidated homes keep equal task IDs and home selection isolated",()=>{
   assert.equal(homes.length,2);assert.notEqual(homes[0].rows[0].key,homes[1].rows[0].key);
   assert.equal(homes[1].rows[0].origin.home,other.home);assert.equal(homes[1].rows[0].group,"completed");
   assert.equal(homes[0].fresh,true);assert.equal(consolidatedHomes({},settings,"dev",null,1001)[1].fresh,false);
+});
+
+test("artifact entry selection supports held tasks but refuses stale or cross-home worker association",()=>{
+  const rows=[{id:"a",backend:"hc",worktree:"/work/a",generation:"g1"},{id:"held",backend:"herdr",worktree:"/work/held"}];
+  const runtime={machine:config.machine,home:config.home,receivedAt:1000,tasks:[{id:"a",backend:"hc",worktree:"/work/a",spawn_gen:"g1",verified:true,session:config.session,terminal:"t1"}]};
+  const focus={terminal:"dev/t1"};
+  assert.equal(artifactTaskFor({rows},runtime,config,focus,null,1001).id,"a");
+  assert.equal(artifactTaskFor({rows},runtime,config,focus,"held",1001).id,"held");
+  assert.equal(artifactTaskFor({rows},runtime,config,focus,null,21000),null);
+  assert.equal(artifactTaskFor({rows},runtime,{...config,home:"/other"},focus,null,1001),null);
+  assert.equal(artifactTaskFor({rows},runtime,null,focus,"held",1001),null);
+  assert.equal(artifactTaskFor({rows:[{...rows[0],generation:"old"}]},runtime,config,focus,null,1001),null);
 });
 
 test("official backlog separates live decisions, deferred holds, blocked dependencies and completed records",()=>{

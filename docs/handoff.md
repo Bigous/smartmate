@@ -20,6 +20,14 @@ tenant or test-PR publication destination was selected; do not infer those targe
 
 ## Current implementation
 
+On 2026-11-30 the user authorized committing the unified Artifacts/preview
+correction and publishing the existing history as the public GitHub repository
+Bigous/smartmate. The local folder and technical module IDs remain smart-mate.
+The publication checkpoint passed 33 Node tests, local-link/whitespace checks,
+and credential-pattern/private-path scans of the candidate files and Git history.
+Private configuration and .local evidence stay excluded. No license or release
+was selected; verify the origin URL and GitHub visibility when resuming.
+
 The newest user request adds five task-workspace increments, each with a local
 commit, README update and tests: explicit multi-home consolidation, durable
 ledger history, task reports/Craft/DBX receipts, Core-owned runbooks and verified
@@ -222,3 +230,6 @@ Application previews are implemented with configured task/worktree/service-root/
 
 ## Hold response usability correction
 The user found Close question / Resume work appeared inert. Those were mode selectors and the actual confirmation was below other content. The response now opens a dedicated panel page with explicit outcome indicators and a fixed visible send footer. Selecting an outcome never sends; blank answers stay disabled and unsent drafts are home/task-scoped. Twenty-five Node tests include actual view-callback regression checks with a fake coordinator. No real hold answer was submitted during validation. The user approved the correction and authorized its local commit on 2026-11-30.
+
+## Unified Artifacts and preview-button usability
+The user requested the toolbar Artifacts experience be unified with task resource details, and reported preview buttons appeared inert. Artifacts now routes to the same board instance/resource renderer; old VS Code-only artifact rendering is retired. Opening from task details preserves the inspected task; otherwise a fresh matching worker is associated or a scoped task chooser is shown. Late reads cannot populate another task/home/generation. Saved legacy Artifacts views migrate through the single toolbar controller. Preview proofs are per card, inline statuses show progress/errors, and Open application rechecks expired/unverified previews rather than silently refusing. Thirty-three Node tests cover these callback/route/scope paths with fake transport/browser, without submitting a real decision. The user authorized committing these changes and public publication on 2026-11-30.
