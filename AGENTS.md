@@ -73,6 +73,16 @@ built into module-local copies. Never auto-submit a response, release a hold by
 default, retry an uncertain decision, or conflate PR checks with a saved task
 revision. Manual action-form and other-client acceptance remain open.
 
+The subsequent task-workspace increment supports explicitly configured homes
+on the same executor, durable ledger history, task reports/artifacts/data,
+Core-owned runbook jobs and verified preview mappings. Read docs/task-workspace.md.
+Canonical inputs additionally include src/firstmate_history.py,
+src/firstmate_resources.py, src/firstmate_runbooks.py and src/firstmate_previews.py.
+The latter two are build fragments combined with the resource guards. Never
+use local process detachment as proof of Core job continuity; the real test
+required hc run --no-parent --outlive-parent --no-notify. Runbook argv and preview
+routes come only from personal configuration, never remote artifact manifests.
+
 At the original documentation baseline on 2026-11-29, only documentation and Git housekeeping files existed, with no implemented integration. That baseline is superseded by the resumed-session handoff. The original analysis observed Windows Herdr 0.1.18, Core 0.1.22, and VS Code extensions for PRs, Remote SSH, and WSL; consult the inventory for current observations and their limits.
 
 ## Architecture rules

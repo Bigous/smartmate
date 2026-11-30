@@ -56,7 +56,9 @@ Each panel/action should carry these conceptual fields when available:
 
 The initial schema-version-1 metadata and attachment adapters implement part of
 this contract. See the [laboratory guide](prototype.md) for supported fields,
-one-home-per-machine-alias routing, worktree binding and validation limits.
+explicit machine/home selection, worktree binding and validation limits. Multiple
+configured homes on one executor have separate caches and action identity; the
+[consolidated view](task-workspace.md) does not merge equal task IDs.
 Database execution policy and complete collaboration semantics are not supplied
 by the visual adapter. Environment fields must not contain credentials.
 

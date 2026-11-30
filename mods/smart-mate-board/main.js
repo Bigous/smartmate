@@ -60,6 +60,11 @@ export default class SmartMateBoard extends View {
         const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===this.selected);
         if(row)await this.loadResources(row,taskCx);
       }
+      if(command==="runs"||command==="previews"){
+        const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===this.selected);
+        if(row&&command==="runs")await this.loadRuns(row,taskCx);
+        if(row&&command==="previews"){const profile=this.configuredPreviews(row)[0];if(profile)await this.checkPreview(row,profile,taskCx);}
+      }
       if(command==="inbox"){this.mode="inbox";this.selected=null;this.loadInbox(taskCx);}
       if(command==="inspect"){
         const board=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source());
@@ -225,6 +230,41 @@ export default class SmartMateBoard extends View {
   reviewKey(row,config){return JSON.stringify([sourceIdentity(config),row.id,row.generation,row.pr,row.prHead]);}
   resourceKey(row,source){return JSON.stringify([sourceIdentity(source),row.id,row.generation,row.worktree]);}
   configuredRunbooks(row){const source=this.source();return (props()?.runbooks??[]).filter(entry=>entry.machine===source?.machine&&entry.home===source?.home&&entry.worktree===row.worktree&&(!entry.taskId||entry.taskId===row.id));}
+  configuredPreviews(row){const source=this.source();return (props()?.previewProfiles??[]).filter(entry=>entry.machine===source?.machine&&entry.home===source?.home&&entry.worktree===row.worktree&&(!entry.taskId||entry.taskId===row.id));}
+  async checkPreview(row,profile,cx){
+    if(this.actionBusy||!this.configuredPreviews(row).includes(profile))return;
+    const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;this.previewMessage="Checking task service identity and client route…";this.previewKey=key;cx.notify();
+    try{
+      const value=await firstmateAction(source,{action:"preview_check",task:row.id,generation:row.generation,root:row.worktree,profile},()=>this.source());
+      const result=await exec("node",[`${appHome()}/mods/smart-mate-board/probe-preview.mjs`,profile.url],{timeout:7000});
+      if(result.code!==0)throw new Error("Client preview probe failed");
+      const route=JSON.parse(result.stdout);
+      if(sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id){
+        this.previewProof={key,profileId:profile.id,service:value.service,route,at:Date.now()};
+        this.previewMessage=route.reachable?`Client route HTTP ${route.status}. Service belongs to this task.`:"Service identity verified, but the client route is unavailable: "+route.error;
+      }
+    }catch(error){this.previewProof=null;this.previewMessage=error.message;}finally{this.actionBusy=false;cx.notify();}
+  }
+  previewsView(row,config,t){
+    const entries=this.configuredPreviews(row),key=this.resourceKey(row,config);
+    return v_flex().gap(7).min_w(0)
+      .when(!entries.length,el=>el.child(div().text_size(11).text_color(t.muted).child("No application preview mapped to this worktree.")))
+      .children(entries.map((entry,index)=>{
+        const proof=this.previewProof?.key===key&&this.previewProof.profileId===entry.id?this.previewProof:null;
+        const ready=proof?.route.reachable&&(entry.expectedStatus??[200]).includes(proof.route.status);
+        return v_flex().gap(5).p(8).rounded(4).bg(t.background).flex_none()
+          .child(div().text_size(12).font_semibold().child(entry.label))
+          .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(entry.url))
+          .child(h_flex().gap(5).flex_wrap()
+            .child(this.button("preview-check-"+index,"Check preview",(_e,cx)=>cx.spawn(taskCx=>this.checkPreview(row,entry,taskCx)),t).disabled(this.actionBusy))
+            .child(this.button("preview-open-"+index,"Open application",(_e,cx)=>{
+              const source=this.source(),latest=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),source).rows.find(item=>item.id===row.id);
+              if(!latest||this.resourceKey(latest,source)!==key||Date.now()-(proof?.at??0)>30000){this.previewMessage="Recheck the preview before opening it.";cx.notify();return;}
+              if(ready)cx.open_url(entry.url);
+            },t).disabled(!ready)));
+      }))
+      .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(this.previewKey===key?this.previewMessage??"":""));
+  }
   async loadRuns(row,cx){
     if(this.actionBusy)return;const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;this.runsKey=key;this.runsMessage="Reading durable runbook results…";cx.notify();
     try{const value=await firstmateAction(source,{action:"runbook_list",task:row.id},()=>this.source());
@@ -240,7 +280,7 @@ export default class SmartMateBoard extends View {
     let id=localStorage.getItem(storage);if(!id||current&&["completed","failed"].includes(current.state.stage))id="run-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
     localStorage.setItem(storage,id);this.actionBusy=true;this.runsKey=key;this.runsMessage="Starting configured runbook…";cx.notify();
     try{const value=await firstmateAction(source,{action:"runbook_start",task:row.id,generation:row.generation,root:row.worktree,job:id,profile},()=>this.source());
-      if(sourceIdentity(source)===sourceIdentity(this.source())){this.runbookJobs={key,jobs:[value.job,...(this.runbookJobs?.key===key?this.runbookJobs.jobs:[]).filter(job=>job.id!==value.job.id)]};this.runsMessage="Run started on the executor. Refresh results to follow it.";}
+      if(sourceIdentity(source)===sourceIdentity(this.source())){this.runbookJobs={key,jobs:[value.job,...(this.runbookJobs?.key===key?this.runbookJobs.jobs:[]).filter(job=>job.id!==value.job.id)]};this.runsMessage=value.replay?"Existing run recovered; inspect its recorded state.":"Launch accepted by Core. Refresh results to follow it.";}
     }catch(error){this.runsMessage=error.message+" The attempt ID was retained; no automatic retry was performed.";}
     finally{this.actionBusy=false;cx.notify();}
   }
@@ -393,6 +433,7 @@ export default class SmartMateBoard extends View {
       .child(section("PR / VALIDATION",this.reviewView(row,config,t)))
       .child(section("REPORTS / ARTIFACTS / DATA",this.resourcesView(row,config,t)))
       .child(section("WORKTREE RUNBOOKS",this.runbooksView(row,config,t)))
+      .child(section("APPLICATION PREVIEW",this.previewsView(row,config,t)))
       .when(Boolean(row.holdReason||row.decisions?.length),el=>el.child(section("DECISIONS / HOLDS",v_flex().gap(8)
         .when(Boolean(row.holdReason),content=>content.child(field("Recorded question / reason (up to 8,000 characters)",row.holdReason)))
         .when(Boolean(row.holdKind),content=>content.child(field("Hold kind",row.holdKind)))

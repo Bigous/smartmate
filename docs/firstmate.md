@@ -2,6 +2,10 @@
 
 ## Available behavior
 
+The next five task-workspace extensions and Files menu action are described in
+[Task workspace extensions](task-workspace.md). They supersede the earlier
+local-home-only, history-unavailable and unconfigured-runbook limitations below.
+
 All homes / secondmates combines explicitly configured homes on the selected
 machine using separate cached snapshots and staggered polling. Same-machine
 entries in firstmateHomes are supported. Labels, freshness and counts remain
@@ -43,7 +47,8 @@ remain view-only. This preflight check precedes the upstream command's own lock;
 it is not a new atomic compare-and-swap contract with all external writers.
 Inbox captures requests with stable idempotency IDs and durable receipts.
 Catch-up compares observations to an explicitly reviewed local baseline.
-Timeline and cross-home aggregation remain future increments. Worker spawning,
+Ledger history and configured-home consolidation are now in the task workspace
+extensions. Automatic expansion to unmapped remote homes remains future work. Worker spawning,
 closing and restart are not performed by these controls.
 The upstream snapshot may collect secondmate summaries; this UI renders only
 the selected home's own backlog/tasks and discloses registered-home counts.
@@ -89,8 +94,8 @@ show an empty state. The always-present footer owns two independent loops:
   visible, with a warning. Older/fixture homes without the official command
   retain a labeled metadata-only fallback.
 
-Full reads do not block hc identity reads or editor launching. Source changes
-discard old in-flight responses; failures never relabel another home's cache.
+Full reads do not block hc identity reads or editor launching. In-flight results
+stay in source-keyed caches and never replace a different selected home.
 The full command has an 18-second process-group budget and 4 MiB raw-output
 limit on the executor. Only this reader's process group is terminated on budget
 exhaustion. Main rows/tasks are capped at 500 each with truncation disclosure.

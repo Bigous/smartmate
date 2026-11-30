@@ -27,5 +27,6 @@ export function build() {
   writeFileSync(join(root,"mods/smart-mate-board/history.py"),"# Generated from src/firstmate_history.py.\n"+readFileSync(join(root,"src/firstmate_history.py"),"utf8"));
   writeFileSync(join(root,"mods/smart-mate-board/resources.py"),"# Generated from src/firstmate_resources.py.\n"+readFileSync(join(root,"src/firstmate_resources.py"),"utf8"));
   writeFileSync(join(root,"mods/smart-mate-board/runbooks.py"),"# Generated from task resource guards and src/firstmate_runbooks.py.\n"+readFileSync(join(root,"src/firstmate_resources.py"),"utf8").split('if __name__=="__main__":')[0]+readFileSync(join(root,"src/firstmate_runbooks.py"),"utf8"));
+  writeFileSync(join(root,"mods/smart-mate-board/previews.py"),"# Generated from task resource guards and src/firstmate_previews.py.\n"+readFileSync(join(root,"src/firstmate_resources.py"),"utf8").split('if __name__=="__main__":')[0]+readFileSync(join(root,"src/firstmate_previews.py"),"utf8"));
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) build();

@@ -123,7 +123,19 @@ against external writers. PR reads bind task, generation, URL and recorded head,
 and distinguish live checks from evidence at a saved revision. GitHub writes,
 worker restarts and production SQL are outside these improvements.
 
-## Remaining operational questions
+## D018 — Explicit task workspace tools and persistent runbook ownership
+
+**Status: user-authorized; implemented on 2026-11-30.** Consolidate configured
+homes with explicit source selection, expose the official durable event ledger,
+attach confined/hash-checked reports and artifact receipts, and provide reviewed
+per-worktree recipes and observed application preview routes. Task IDs remain
+home-scoped. Core, rather than a locally detached subprocess, owns asynchronous
+runbook helpers; only their own commands are bounded/stopped by the helper.
+Preview URLs are configured from observed listeners and checked from the client,
+without starting or restarting shared services. Each of the five improvements
+and the additional Files > Open in VSCode action has its own tested local commit.
+
+## Remaining team and platform questions
 
 The [execution report](execution-report.md) supplements the initial inventory
 with isolated Core recovery, editing/review backends and DBX/Craft fixture

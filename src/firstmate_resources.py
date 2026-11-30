@@ -26,7 +26,7 @@ def task_context(home,request):
         try:
             while process.poll() is None:
                 if time.monotonic()>deadline:raise TimeoutError("Task observation timed out")
-                if os.fstat(out.fileno()).st_size>4*1024*1024:raise ValueError("Task observation exceeded size limit")
+                if max(os.fstat(out.fileno()).st_size,os.fstat(err.fileno()).st_size)>4*1024*1024:raise ValueError("Task observation exceeded size limit")
                 time.sleep(0.05)
             if process.returncode:raise ValueError("Task observation failed")
             out.seek(0);raw=out.read(4*1024*1024+1)

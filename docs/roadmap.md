@@ -111,6 +111,13 @@ below describe historical implementation, not the current navigation design.
 
 ## Recommended next step
 
+The user-requested task-workspace extensions are now implemented in separate
+tested commits: consolidated homes, historical ledger, task resources,
+Core-owned runbooks and verified application previews. Files also gained
+Open in VSCode in its own commit. See [evidence](task-workspace.md). Physical
+multi-computer and macOS/Ubuntu acceptance remains pending; Go build/unit
+profiles are configured but were not run during the active long validation.
+
 All six requested workflow improvements are delivered in separate tested local
 commits: search/projects, attention badge, Inbox capture/receipts, catch-up,
 captain answers and PR/validation evidence. Next acceptance includes manual

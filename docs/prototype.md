@@ -92,9 +92,11 @@ It starts the editor outside the timed Core exec call, so a first editor launch
 is not terminated merely because its window remains open. A launch request
 still requires host/folder verification; it is not an assertion of editor success.
 
-The optional firstmateHomes array supplies another home for another machine
-alias. One home is selected per machine alias; use distinct aliases when homes
-need separate routing. A multi-home picker on one alias is not implemented.
+The optional firstmateHomes array supplies additional explicitly configured
+homes, including homes on the same machine alias. All homes / secondmates
+shows their separate inventories; choosing a home updates source identity before
+actions. Unmapped remote hosts still require explicit executor/SSH configuration.
+See [task workspace extensions](task-workspace.md).
 
 Install against a separate app home:
 

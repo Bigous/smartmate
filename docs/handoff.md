@@ -20,6 +20,18 @@ tenant or test-PR publication destination was selected; do not infer those targe
 
 ## Current implementation
 
+The newest user request adds five task-workspace increments, each with a local
+commit, README update and tests: explicit multi-home consolidation, durable
+ledger history, task reports/Craft/DBX receipts, Core-owned runbooks and verified
+application previews. Files > Open in VSCode was added in its own commit too.
+Read docs/task-workspace.md for canonical sources, actual evidence and limits.
+The existing PHX default was retained while the primary home was added to
+personal configuration. Ledger flags are enabled in both verified homes. The
+real Git diagnostic completed through Core; Go build/unit profiles were not
+executed during the existing long validation. Existing preview services were
+observed and mapped without starting/stopping them. Twenty-two Node and 20
+Python tests passed; physical cross-client/platform acceptance remains open.
+
 All six user-requested workflow improvements are now implemented in separate
 local commits: search/project filters, attention badges, durable Inbox, catch-up
 baselines, guarded captain-hold answers, and on-demand PR/validation evidence.
@@ -205,3 +217,5 @@ History activation was reconciled after a transient lost-line error: read-back s
 Task-bound resources are implemented in src/firstmate_resources.py. A real task returned an associated report; fixture tests cover native/preview pairs, DBX receipt field filtering, generation/root matching and hash conflicts. Local PNG caches verify hashes and transfer in bounded chunks to respect Windows argument limits. Twenty-one Node tests plus three resource-reader tests passed. No database query or shared Craft document was opened/edited.
 
 Runbooks are implemented with source-hash guards and explicit per-worktree profiles. The real Go monorepo has no root go.mod; tests are scoped to model and compilation to app, with -mod=readonly. Core run --no-parent --outlive-parent --no-notify --rm owns each job, with output/status under the selected home state/smartmate-runs. A local-detach experiment was cleaned up by Core and correctly reported unknown; the final Core-owned Git diagnostic completed with exit 0 and its result was retrieved through a separate RPC. No heavy Go suite was executed alongside active work.
+
+Application previews are implemented with configured task/worktree/service-root/port mappings. The actual task lab exposes web frontends on two observed ports; the remote listener cwd and client VPN HTTP 200 were verified without starting/stopping services. The selected task can Check preview then Open application, with a short-lived source/revision-bound proof. Raw service/client receipts remain in .local/preview-*-proof.json. Two preview tests and the client HTTP probe test passed.

@@ -1,7 +1,8 @@
 import test from "node:test";
 import { fileLaunch } from "../mods/smart-mate-file-menu/launch-target.js";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
 import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -52,4 +53,14 @@ test("artifact preview cache verifies bytes and preserves a modified local copy"
     for(let offset=0;offset<base64.length;offset+=12000)call(["append",ticket,String(offset/12000),base64.slice(offset,offset+12000)]);
     assert.deepEqual(readFileSync(join(directory,call(["finish",ticket]).path)),large);
   }finally{assert.equal(realpathSync(dirname(directory)),realpathSync(tmpdir()));assert.ok(basename(directory).startsWith("smartmate-preview-test-"));rmSync(directory,{recursive:true});}
+});
+
+test("client preview probe reports HTTP reachability without returning page content",async()=>{
+  const server=createServer((_request,response)=>{response.writeHead(200,{"content-type":"text/html"});response.end("private fixture body");});
+  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+  try{
+    const result=await new Promise((resolve,reject)=>{const child=spawn(process.execPath,["mods/smart-mate-board/probe-preview.mjs",`http://127.0.0.1:${server.address().port}/`],{windowsHide:true});let stdout="",stderr="";child.stdout.on("data",chunk=>stdout+=chunk);child.stderr.on("data",chunk=>stderr+=chunk);child.on("error",reject);child.on("close",code=>code===0?resolve(JSON.parse(stdout)):reject(Error(stderr)));});
+    assert.equal(result.reachable,true);assert.equal(result.status,200);assert.equal(result.body,undefined);
+  }finally{await new Promise(resolve=>server.close(resolve));}
+  const refused=spawnSync(process.execPath,["mods/smart-mate-board/probe-preview.mjs","file:///tmp/fixture"],{encoding:"utf8",windowsHide:true});assert.notEqual(refused.status,0);
 });

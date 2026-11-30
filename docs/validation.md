@@ -2,6 +2,13 @@
 
 ## Current status
 
+The latest task-workspace increment passed 22 Windows Node tests and 20 Linux
+Python tests, with the upstream Inbox fixture configured. Real transport checks
+covered two home snapshots, ledger read-back, a task report, a Core-owned Git
+diagnostic completing after the originating RPC, and a matching service plus
+Windows HTTP 200 preview route. No claim of physical multi-client continuity
+or full manual form/keyboard acceptance is made. See [task workspace evidence](task-workspace.md).
+
 The six workflow follow-ups passed 18 Node tests and nine Python tests with the
 upstream Inbox fixture configured. Isolated remote tests exercised real captain
 hold close/release and stale-token refusal. Active-home readiness/receipt reads,
