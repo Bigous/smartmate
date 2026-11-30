@@ -25,5 +25,6 @@ export function build() {
   writeFileSync(join(root,"mods/smart-mate-board/actions.py"),"# Generated from src/firstmate_actions.py.\n"+readFileSync(join(root,"src/firstmate_actions.py"),"utf8"));
   writeFileSync(join(root,"mods/smart-mate-file-menu/launch-code.mjs"),readFileSync(join(root,"src/launch-code.mjs")));
   writeFileSync(join(root,"mods/smart-mate-board/history.py"),"# Generated from src/firstmate_history.py.\n"+readFileSync(join(root,"src/firstmate_history.py"),"utf8"));
+  writeFileSync(join(root,"mods/smart-mate-board/resources.py"),"# Generated from src/firstmate_resources.py.\n"+readFileSync(join(root,"src/firstmate_resources.py"),"utf8"));
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) build();

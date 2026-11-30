@@ -1,6 +1,6 @@
-import { View, div, svg } from "gpui-kit";
+import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Editor, EditorState } from "gpui-base";
-import { props, theme, run, shared, setShared, nextCommand, checking, spaces, focused, openOverlay } from "herdr";
+import { props, theme, run, shared, setShared, nextCommand, checking, spaces, focused, openOverlay, exec, appHome } from "herdr";
 import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity, reviewBaseline, catchupChanges, consolidatedHomes } from "./model.js";
 import { firstmateAction } from "./operations.js";
 
@@ -55,6 +55,10 @@ export default class SmartMateBoard extends View {
       if(command==="review-evidence"){
         const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===this.selected);
         if(row)await this.refreshReview(row,taskCx);
+      }
+      if(command==="resources"){
+        const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===this.selected);
+        if(row)await this.loadResources(row,taskCx);
       }
       if(command==="inbox"){this.mode="inbox";this.selected=null;this.loadInbox(taskCx);}
       if(command==="inspect"){
@@ -219,6 +223,63 @@ export default class SmartMateBoard extends View {
   }
 
   reviewKey(row,config){return JSON.stringify([sourceIdentity(config),row.id,row.generation,row.pr,row.prHead]);}
+  resourceKey(row,source){return JSON.stringify([sourceIdentity(source),row.id,row.generation,row.worktree]);}
+  async loadResources(row,cx){
+    if(this.actionBusy)return;
+    const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;this.resourcesMessage="Reading task attachments…";this.resourcesKey=key;this.resourcePreview=null;cx.notify();
+    try{const value=await firstmateAction(source,{action:"resources",task:row.id,generation:row.generation,root:row.worktree},()=>this.source());
+      if(sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id){this.taskResources={key,...value.resources};this.resourcesMessage="Attachments refreshed.";}
+    }catch(error){this.resourcesMessage=error.message;this.taskResources=null;}finally{this.actionBusy=false;cx.notify();}
+  }
+  async previewResource(row,item,cx){
+    if(this.actionBusy)return;
+    const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;this.resourcesMessage="Verifying attachment revision…";cx.notify();
+    try{const value=await firstmateAction(source,{action:"resource_preview",task:row.id,generation:row.generation,root:row.worktree,key:item.key,sha256:item.sha256},()=>this.source());
+      if(sourceIdentity(source)!==sourceIdentity(this.source())||this.selected!==row.id)return;
+      if(value.preview.kind==="png"){
+        const helper=`${appHome()}/mods/smart-mate-board/cache-preview.mjs`,sha=value.preview.sha256;
+        const start=await exec("node",[helper,appHome(),sha,"begin"],{timeout:10000});
+        if(start.code!==0)throw new Error("Cannot start preview cache transfer");
+        const ticket=JSON.parse(start.stdout).ticket;
+        let cached;
+        try{
+          for(let offset=0;offset<value.preview.base64.length;offset+=12000){
+            const chunk=await exec("node",[helper,appHome(),sha,"append",ticket,String(offset/12000),value.preview.base64.slice(offset,offset+12000)],{timeout:10000});
+            if(chunk.code!==0)throw new Error("Preview transfer failed");
+          }
+          cached=await exec("node",[helper,appHome(),sha,"finish",ticket],{timeout:10000});
+        }catch(error){await exec("node",[helper,appHome(),sha,"abort",ticket],{timeout:10000}).catch(()=>{});throw error;}
+        if(cached.code!==0)throw new Error("Cannot cache verified preview");
+        if(sourceIdentity(source)!==sourceIdentity(this.source())||this.selected!==row.id)return;
+        this.resourcePreview={key,kind:"png",path:JSON.parse(cached.stdout).path,width:value.preview.width,height:value.preview.height};
+      }else{this.resourceText?.release();this.resourceText=EditorState.new({language:"md",readonly:true,value:value.preview.text});this.resourcePreview={key,kind:"text"};}
+      this.resourcesMessage="Verified preview; native source remains separate.";
+    }catch(error){this.resourcesMessage=error.message;this.resourcePreview=null;}finally{this.actionBusy=false;cx.notify();}
+  }
+  resourcesView(row,config,t){
+    const key=this.resourceKey(row,config),resources=this.taskResources?.key===key?this.taskResources:null;
+    const preview=this.resourcePreview?.key===key?this.resourcePreview:null;
+    return v_flex().gap(7).min_w(0)
+      .child(this.button("task-resources","Refresh reports / artifacts",(_e,cx)=>cx.spawn(taskCx=>this.loadResources(row,taskCx)),t).disabled(this.actionBusy))
+      .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(this.resourcesKey===key?this.resourcesMessage??"":""))
+      .when(Boolean(resources),el=>el
+        .when(Boolean(resources.data),content=>content.child(v_flex().gap(3).children(Object.entries(resources.data).map(([name,value])=>
+          div().text_size(11).whitespace_normal().child(`${name}: ${value}`)))))
+        .when(resources.warnings.length>0,content=>content.child(div().text_size(10).text_color(t.blocked).whitespace_normal().child(resources.warnings.join("\n"))))
+        .when(!resources.items.length,content=>content.child(div().text_size(11).text_color(t.muted).child("No task-bound reports or artifacts available.")))
+        .children(resources.items.map((item,index)=>v_flex().gap(5).p(8).bg(t.background).rounded(4).flex_none()
+          .child(div().text_size(12).whitespace_normal().child(item.name))
+          .child(div().text_size(10).text_color(t.muted).child(`${item.kind}${item.app?" · "+item.app:""} · ${item.size} bytes`))
+          .child(div().text_size(10).text_color(t.dim).tooltip(item.sha256).child("SHA-256 "+item.sha256.slice(0,12)))
+          .child(h_flex().gap(5).flex_wrap()
+            .child(this.button("resource-preview-"+index,"Preview",(_e,cx)=>cx.spawn(taskCx=>this.previewResource(row,item,taskCx)),t).disabled(this.actionBusy||item.size>512*1024))
+            .child(this.button("resource-copy-"+index,"Copy host path",(_e,cx)=>cx.write_to_clipboard(item.path),t))))))
+      .when(preview?.kind==="text",el=>el.child(Editor.new(this.resourceText).h(220).flex_none().text_size(11)))
+      .when(preview?.kind==="png",el=>{
+        const scale=Math.min(280/preview.width,400/preview.height);
+        return el.child(image(preview.path).w(preview.width*scale).h(preview.height*scale));
+      });
+  }
   async refreshReview(row,cx){
     if(this.actionBusy)return;
     const source=this.source();if(!source)return;
@@ -295,6 +356,7 @@ export default class SmartMateBoard extends View {
         .when(Boolean(row.backlogState),el=>el.child(field("Backlog",row.backlogState.replaceAll("_"," "))))
         .when(Boolean(row.completion),el=>el.child(div().text_size(11).text_color(t.muted).whitespace_normal().child(row.completion)))))
       .child(section("PR / VALIDATION",this.reviewView(row,config,t)))
+      .child(section("REPORTS / ARTIFACTS / DATA",this.resourcesView(row,config,t)))
       .when(Boolean(row.holdReason||row.decisions?.length),el=>el.child(section("DECISIONS / HOLDS",v_flex().gap(8)
         .when(Boolean(row.holdReason),content=>content.child(field("Recorded question / reason (up to 8,000 characters)",row.holdReason)))
         .when(Boolean(row.holdKind),content=>content.child(field("Hold kind",row.holdKind)))

@@ -2,11 +2,11 @@ import { exec, appHome, readTextFile } from "herdr";
 
 export async function firstmateAction(source,request,currentSource){
   if(!source?.machine||!source.home)throw new Error("Select a configured Firstmate source");
-  const adapter=request.action==="history"?"history":"actions";
+  const adapter=request.action==="history"?"history":["resources","resource_preview"].includes(request.action)?"resources":"actions";
   const code=await readTextFile(`${appHome()}/mods/smart-mate-board/${adapter}.py`);
   if(!code)throw new Error("Firstmate action adapter unavailable");
   if(currentSource){const current=currentSource();if(current?.machine!==source.machine||current?.home!==source.home)throw new Error("Selected Firstmate source changed");}
-  const payload=JSON.stringify({...request,home:source.home}),chunks=[];
+  const payload=JSON.stringify({...request,home:source.home,machine:source.machine}),chunks=[];
   let chunk="";for(const character of payload){chunk+=character;if(chunk.length>=4000){chunks.push(chunk);chunk="";}}
   if(chunk)chunks.push(chunk);
   const result=await exec("python3",["-c",code,source.home,...chunks],{on:source.machine,timeout:55000});

@@ -2,7 +2,8 @@ import test from "node:test";
 import { fileLaunch } from "../mods/smart-mate-file-menu/launch-target.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, existsSync, readFileSync, rmSync, realpathSync } from "node:fs";
+import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, dirname, basename } from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -34,4 +35,21 @@ test("Files launch binds the clicked path and refuses another workspace or folde
   assert.throws(()=>fileLaunch({...target,sshHosts:{}},spaces,panes));
   const local={...target,machine:null,root:"C:\\project",full:"C:\\project\\ação.txt"};
   assert.deepEqual(fileLaunch(local,[{id:"s",active:true,machine:null}],[{pane:"p",cwd:local.root}]).args,["--reuse-window",local.full]);
+});
+
+test("artifact preview cache verifies bytes and preserves a modified local copy",()=>{
+  const directory=mkdtempSync(join(tmpdir(),"smartmate-preview-test-"));
+  try{
+    const bytes=Buffer.from("fixture PNG bytes"),sha=createHash("sha256").update(bytes).digest("hex");
+    const result=spawnSync(process.execPath,["mods/smart-mate-board/cache-preview.mjs",directory,sha,bytes.toString("base64")],{encoding:"utf8",windowsHide:true});
+    assert.equal(result.status,0,result.stderr);const path=join(directory,JSON.parse(result.stdout).path);
+    assert.deepEqual(readFileSync(path),bytes);writeFileSync(path,"local modification");
+    const repeated=spawnSync(process.execPath,["mods/smart-mate-board/cache-preview.mjs",directory,sha,bytes.toString("base64")],{encoding:"utf8",windowsHide:true});
+    assert.notEqual(repeated.status,0);assert.equal(readFileSync(path,"utf8"),"local modification");
+    const large=Buffer.alloc(48000,65),hash=createHash("sha256").update(large).digest("hex"),base64=large.toString("base64");
+    const call=args=>{const r=spawnSync(process.execPath,["mods/smart-mate-board/cache-preview.mjs",directory,hash,...args],{encoding:"utf8",windowsHide:true});assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);};
+    const {ticket}=call(["begin"]);
+    for(let offset=0;offset<base64.length;offset+=12000)call(["append",ticket,String(offset/12000),base64.slice(offset,offset+12000)]);
+    assert.deepEqual(readFileSync(join(directory,call(["finish",ticket]).path)),large);
+  }finally{assert.equal(realpathSync(dirname(directory)),realpathSync(tmpdir()));assert.ok(basename(directory).startsWith("smartmate-preview-test-"));rmSync(directory,{recursive:true});}
 });
