@@ -29,9 +29,14 @@ ISC/MIT notices copied from pinned Herdr v0.1.18 Git blobs. Files' modified
 source carries a change notice; nine SVGs were exact upstream matches.
 README was rewritten for beta/Windows scope, config.minimal.json enables a
 no-server first run, and preview.png was refreshed with current fictional UI.
-No project-wide license was selected. These review changes remain uncommitted;
-the seven preceding feature commits remain local. No push or discovery-topic
-activation was performed. The normal welcome was observed, then only the
+No project-wide license was selected. The user subsequently authorized push
+and gallery discovery. The seven feature commits and review commit ec15202
+were pushed to https://github.com/Bigous/smartmate, and the `herdr-layout` topic
+was verified on the PUBLIC repository. Public recipe/preview/layout/module
+notice reads matched the local files. Actual listing was not yet found on the
+gallery page at activation; indexing is asynchronous. Keep discovery eligibility
+separate from observed listing. License text files now enforce LF in Git attributes
+to preserve the pinned bytes across client checkouts. The normal welcome was observed, then only the
 disposable app's private onboarding flag was prepared for unobscured capture;
 physical dismissal was not tested. See docs/license-review.md and
 THIRD_PARTY_NOTICES.md before publishing. Owned gallery terminals were stopped.

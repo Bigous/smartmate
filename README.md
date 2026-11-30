@@ -107,7 +107,8 @@ the upstream Lucide/Feather ISC/MIT notices. See [third-party notices](THIRD_PAR
 [license review](docs/license-review.md); public source availability is not a
 claim that every file is under an open-source license.
 
-The [gallery recipe](RECIPE.md), preview and modules are prepared. Gallery
-discovery has not been activated as part of this review. Documentation and
-publication checks are in [the index](docs/README.md) and
-[gallery preparation](docs/gallery.md).
+The public repository includes the [gallery recipe](RECIPE.md), preview and
+modules, and carries the `herdr-layout` discovery topic. Discovery was activated
+on 2026-11-30; indexing and picture screening are handled by Herdr. Actual gallery
+listing was not yet observed at activation. Documentation and publication
+checks are in [the index](docs/README.md) and [gallery publication](docs/gallery.md).

@@ -160,8 +160,10 @@ items above.
 - [x] Beta/Windows presentation, minimal profile, current first-run guide and
   refreshed fictional native preview.
 - [x] Third-party file/notice review against pinned Herdr v0.1.18 source.
-- [ ] Owner's original-contribution license decision, publication push and
-  discovery activation remain separate.
+- [x] Push the reviewed package and productivity commits; verify the PUBLIC
+  repository and `herdr-layout` discovery topic.
+- [ ] Verify actual gallery listing after asynchronous indexing/screening.
+- [ ] Choose the original-contribution/artwork license.
 
 See [the review record](publication-review.md). Physical welcome dismissal,
 full keyboard/accessibility and macOS/Ubuntu client acceptance remain open.

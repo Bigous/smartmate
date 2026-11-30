@@ -3,6 +3,7 @@
 Date: 2026-11-30. Tested baseline: local commit
 008416239e4bbc250453a7851b136e7a02c3d9b5 plus the public candidate working-tree
 changes described here. The public GitHub branch was not updated by this review.
+The user subsequently authorized publication; see the activation record below.
 
 | Area | Result | Evidence and limits |
 | --- | --- | --- |
@@ -35,11 +36,20 @@ producer, matching action adapters that explicitly invoke Bash.
 ## Remaining publication steps
 
 - Choose the terms for original SmartMate contributions and artwork.
-- Review/commit the preparation changes and push the seven existing local
-  feature commits plus these changes when publication is requested.
-- Activate the discovery topic separately, then verify actual gallery listing.
+- Publication push and the discovery topic are complete; verify actual gallery
+  listing after Herdr's asynchronous indexing/picture screening.
 - Keep Windows-only acceptance visible; macOS/Ubuntu, physical keyboard/Snap
   and full accessibility coverage remain future acceptance work.
 
 No production worker was restarted or messaged, no SQL was run and no review,
 merge, release or gallery activation was performed during this review.
+
+## Subsequent publication activation — 2026-11-30
+
+With explicit user authorization, review commit ec15202 and the preceding seven
+feature commits were pushed to Bigous/smartmate master. GitHub visibility was
+verified PUBLIC, the remote commit matched the local source commit and the
+`herdr-layout` topic was read back. Public gallery-asset reads were verified.
+The gallery page did not yet contain Bigous immediately after activation.
+No production runtime change or project-wide license selection accompanied
+publication. Later documentation commits record this status.

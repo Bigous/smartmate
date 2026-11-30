@@ -9,6 +9,8 @@
 .gitignore text eol=lf
 .gitattributes text eol=lf
 *.sh text eol=lf
+licenses/*.txt text eol=lf
+mods/**/LICENSE-*.txt text eol=lf
 *.ps1 text eol=crlf
 *.png binary
 *.jpg binary

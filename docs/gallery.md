@@ -1,5 +1,22 @@
 # Herdr Gallery preparation
 
+## Current publication status — 2026-11-30
+
+The user authorized publication and discovery activation. The reviewed package
+and all seven productivity feature commits were pushed to the PUBLIC repository
+at https://github.com/Bigous/smartmate (source publication commit ec15202).
+The repository's `herdr-layout` topic was read back and confirmed. Unauthenticated
+public reads of RECIPE.md, preview.png, layouts/smart-mate.json and the Files
+module notice matched the local files. Required layouts/mods/recipe/preview
+assets are present at the repository root.
+
+Actual listing was not yet found on the gallery page immediately after
+activation. Herdr documents discovery within the hour and picture screening;
+this is a discovery trigger, not a promise of immediate listing or endorsement.
+The original-code/artwork license decision remains pending and is explicitly
+stated in the public README. Earlier preparation/review boundaries below are
+historical records, superseded by this publication authorization.
+
 ## Prepared assets
 
 - [RECIPE.md](../RECIPE.md): a source-based reconstruction brief in the order
