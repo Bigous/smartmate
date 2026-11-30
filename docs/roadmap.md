@@ -43,6 +43,12 @@ installed beside it with explicit opt-in. Core/hc and Desktop are the target
 
 ## P2 — Visuals and board
 
+The subsequent D016 increment adds the installed official snapshot, four task
+groups, decision/hold details, dependency navigation and recorded PR/report
+links. Windows model/adapter/native/real-transport evidence is recorded in
+[Firstmate integration](firstmate.md); physical card interactions and other
+clients remain open. Coordination-changing actions are not implemented.
+
 The 2026-11-30 D015 revision replaces the decorative sidebar with individually
 composed native machine/workspace and agent modules plus Settings/Add machine.
 The owned controller now occupies the custom title row, keeping one row above

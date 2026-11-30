@@ -21,3 +21,97 @@ export function taskAddress(task, snapshot, config, now = Date.now()) {
       || !/^t[0-9a-z]+$/.test(task.terminal)) return null;
   return `${config.machine}/${task.terminal}`;
 }
+
+export const taskGroups = [
+  ["attention", "Needs attention"], ["in_progress", "In progress"],
+  ["queued", "Queued"], ["completed", "Completed"],
+];
+
+function matches(snapshot, config) {
+  return Boolean(config && snapshot?.machine === config.machine && snapshot.home === config.home);
+}
+
+export function fleetFresh(snapshot, config, now = Date.now()) {
+  return matches(snapshot, config) && !snapshot.error && snapshot.fleet?.schema === "fm-fleet-snapshot.v1"
+    && snapshot.fleet.fm_home === config.home
+    && now - snapshot.receivedAt >= 0 && now - snapshot.receivedAt < 90000;
+}
+
+// Backlog-only rows are work records, never evidence of a live worker.
+export function taskBoard(fleetSnapshot, runtimeSnapshot, config) {
+  const official = matches(fleetSnapshot, config) && fleetSnapshot.fleet?.fm_home === config.home
+    && fleetSnapshot.fleet.schema === "fm-fleet-snapshot.v1" ? fleetSnapshot.fleet : null;
+  const runtime = matches(runtimeSnapshot, config) ? runtimeSnapshot.tasks ?? [] : [];
+  if (!official) return { official: false, rows: runtime.map(task => ({
+    id: task.id, title: task.id, status: task.status, stateSource: "Core activity",
+    group: needsAttention(task, config) ? "attention" : "in_progress",
+      branch: task.branch, worktree: task.worktree, backend: task.backend, generation: task.spawn_gen,
+    reason: task.reason, runtimeOnly: true,
+  })), warnings: ["Official backlog unavailable. Showing verified metadata coverage only."] };
+  const rows = new Map(), tasks = new Map((official.tasks ?? []).map(task => [task.id, task]));
+  const warnings = [];
+  if (official.inventory?.valid === false) warnings.push(official.inventory.reason || "Firstmate inventory is incomplete.");
+  if (official.inventory?.unstructured) warnings.push(`${official.inventory.unstructured} unstructured records are not classified.`);
+  if (official.truncated) warnings.push("The snapshot is limited; additional records were omitted.");
+  if (official.secondmate_count) warnings.push(`${official.secondmate_count} registered secondmate homes are outside this local-home view.`);
+  function add(backlog, task) {
+    const id = backlog?.id ?? task?.id;
+    if (typeof id !== "string" || !id) return;
+    const activity = runtime.find(item => item.id === id);
+    const current = task?.current_state ?? {};
+    const state = current.state ?? "unknown";
+    const decisions = task?.hints?.open_decisions ?? [];
+    const held = ["blocked", "dated", "aged"].includes(backlog?.hold_bucket);
+    const discrepancy = backlog?.state === "done" && task && !["unknown", "done"].includes(state);
+    let group;
+    if (discrepancy) group = "attention";
+    else if (backlog?.state === "done") group = "completed";
+    else if (backlog?.captain_actionable || decisions.length || task?.hints?.pending_decision
+      || (!held && ["blocked", "failed"].includes(state))) group = "attention";
+    else if (held || backlog?.state === "queued" || backlog?.current_role === "held") group = "queued";
+    else if (state === "done") group = "completed";
+    else if (["working", "parked", "paused"].includes(state)) group = "in_progress";
+    else if (activity?.verified) group = "in_progress";
+    else group = "attention";
+    rows.set(id, {
+      id, title: backlog?.title || id, group, status: state,
+      stateSource: current.source || "No current worker observation", generation: task?.spawn_gen,
+      activity: activity?.status,
+      stateDetail: current.detail, backend: task?.backend ?? activity?.backend,
+      project: backlog?.repo || task?.project, kind: backlog?.kind || task?.kind,
+      branch: task?.branch ?? activity?.branch, worktree: task?.paths?.worktree?.path ?? activity?.worktree,
+      report: task?.paths?.report?.present ? task.paths.report.path : backlog?.report_path,
+      pr: task?.pr?.url || backlog?.pr_url, prHead: task?.pr?.head,
+      backlogState: backlog?.state, role: backlog?.current_role,
+      holdKind: backlog?.hold_kind, holdBucket: backlog?.hold_bucket,
+      holdReason: backlog?.hold_reason, holdUntil: backlog?.hold_until,
+      holdAge: backlog?.hold_age_days,
+      blockers: backlog?.unresolved_blocker_ids ?? [], dependencies: backlog?.blocked_by_ids ?? [],
+      decisions, context: backlog?.body_excerpt,
+      reason: discrepancy ? "Backlog completion conflicts with the current worker state."
+        : !task && backlog?.requires_child_metadata && backlog?.state === "in_flight" ? "In-flight record has no worker metadata."
+        : group === "attention" && !decisions.length && !backlog?.captain_actionable && state === "unknown"
+          ? "Current worker state is unknown; inspect before acting." : null,
+      completion: backlog?.state === "done" ? "Recorded complete in backlog; merge and deployment are separate evidence."
+        : state === "done" ? "Worker reports done; delivery and merge are not verified by this view." : null,
+    });
+  }
+  for (const backlog of official.backlog?.records ?? []) {
+    if (backlog.structured !== true) continue;
+    add(backlog, tasks.get(backlog.id));
+  }
+  for (const task of tasks.values()) if (!rows.has(task.id)) add(null, task);
+  return { official: true, rows: [...rows.values()], warnings, generated: official.generated };
+}
+
+export function boardAddress(row, runtimeSnapshot, config, now = Date.now()) {
+  const task = runtimeSnapshot?.tasks?.find(item => item.id === row?.id);
+  // Never redirect a card from an older worktree generation to a reused task ID.
+  if (!task || !row.worktree || task.worktree !== row.worktree || task.backend !== row.backend) return null;
+  if (row.generation && task.spawn_gen !== row.generation) return null;
+  return taskAddress(task, runtimeSnapshot, config, now);
+}
+
+export function safePrUrl(value) {
+  return typeof value === "string" && /^https:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?\/[^\s\\]*$/.test(value) ? value : null;
+}

@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { taskBoard, fleetFresh, boardAddress, safePrUrl } from "../mods/smart-mate-board/model.js";
+
+const config={machine:"dev",home:"/srv/fm",session:"default"};
+const task=(id,state="working")=>({id,backend:"hc",spawn_gen:"generation-a",current_state:{state,source:"run-step"},
+  paths:{worktree:{path:"/srv/work/"+id}},hints:{open_decisions:[]}});
+const record=(id,state="in_flight",extra={})=>({id,title:"Work "+id,structured:true,state,current_role:"worker",...extra});
+const snapshot=(records,tasks=[])=>({machine:"dev",home:"/srv/fm",receivedAt:1000,fleet:{schema:"fm-fleet-snapshot.v1",
+  fm_home:"/srv/fm",tasks,backlog:{records},inventory:{valid:true}}});
+
+test("official backlog separates live decisions, deferred holds, blocked dependencies and completed records",()=>{
+  const input=snapshot([
+    record("running"),record("answer","in_flight",{captain_actionable:true,hold_bucket:"live",hold_reason:"Choose A or B"}),
+    record("later","in_flight",{current_role:"held",hold_bucket:"dated",hold_until:"2099-01-01"}),
+    record("dependency","in_flight",{hold_bucket:"blocked",unresolved_blocker_ids:["missing"],blocked_by_ids:["missing"]}),
+    record("aged","in_flight",{current_role:"held",hold_bucket:"aged"}),
+    record("queued","queued"),record("finished","done"),record("orphan","in_flight",{requires_child_metadata:true}),
+    record("unstructured","queued",{structured:false}),
+  ],[task("running")]);
+  const board=taskBoard(input,null,config),rows=Object.fromEntries(board.rows.map(row=>[row.id,row]));
+  assert.equal(rows.running.group,"in_progress");
+  assert.equal(rows.answer.group,"attention");assert.equal(rows.answer.holdReason,"Choose A or B");
+  for(const id of ["later","dependency","aged","queued"])assert.equal(rows[id].group,"queued");
+  assert.deepEqual(rows.dependency.blockers,["missing"]);
+  assert.equal(rows.finished.group,"completed");assert.match(rows.finished.completion,/separate evidence/);
+  assert.equal(rows.orphan.group,"attention");assert.match(rows.orphan.reason,/no worker metadata/);
+  assert.equal(rows.unstructured,undefined);
+});
+
+test("task state never comes from a historical event and inventory contradictions stay visible",()=>{
+  const worker={...task("running"),hints:{last_event_text:"blocked: old event",open_decisions:[]}};
+  const contradicted=snapshot([record("running","done")],[worker]);
+  contradicted.fleet.inventory={valid:false,reason:"Record mismatch"};
+  const board=taskBoard(contradicted,null,config);
+  assert.equal(board.rows[0].group,"attention");assert.equal(board.rows[0].status,"working");
+  assert.deepEqual(board.warnings,["Record mismatch"]);
+  const current=taskBoard(snapshot([record("running")],[worker]),null,config);
+  assert.equal(current.rows[0].group,"in_progress");
+  worker.hints.open_decisions=[{key:"choice",summary:"Choose",verb:"needs-decision"}];
+  assert.equal(taskBoard(snapshot([record("running")],[worker]),null,config).rows[0].group,"attention");
+});
+
+test("fleet scope, stale data and changed task generations cannot redirect worker navigation",()=>{
+  const input=snapshot([record("running")],[task("running")]);
+  const runtime={machine:"dev",home:"/srv/fm",receivedAt:1000,tasks:[{id:"running",backend:"hc",verified:true,
+    worktree:"/srv/work/running",spawn_gen:"generation-a",session:"default",terminal:"t1"}]};
+  const row=taskBoard(input,runtime,config).rows[0];
+  assert.equal(fleetFresh(input,config,1001),true);assert.equal(fleetFresh(input,config,91000),false);
+  assert.equal(taskBoard(input,runtime,{...config,home:"/srv/other"}).rows.length,0);
+  assert.equal(taskBoard(input,runtime,null).rows.length,0);
+  assert.equal(boardAddress(row,runtime,config,1001),"dev/t1");
+  assert.equal(boardAddress(row,runtime,config,21000),null);
+  assert.equal(boardAddress({...row,generation:"old-generation"},runtime,config,1001),null);
+  assert.equal(boardAddress({...row,worktree:"/srv/old"},runtime,config,1001),null);
+  assert.equal(boardAddress(row,runtime,{...config,session:"different"},1001),null);
+  assert.equal(fleetFresh({...input,error:"offline"},config,1001),false);
+  assert.equal(taskBoard({...input,error:"offline"},runtime,config).rows.length,1);
+});
+
+test("metadata-only homes show explicit fallback and recorded links accept HTTPS without credentials",()=>{
+  const runtime={machine:"dev",home:"/srv/fm",tasks:[{id:"old",backend:"herdr",verified:false,status:"unknown"}]};
+  const fallback=taskBoard(null,runtime,config);
+  assert.equal(fallback.official,false);assert.equal(fallback.rows[0].group,"attention");assert.equal(fallback.warnings.length,1);
+  assert.equal(safePrUrl("https://github.com/example/project/pull/1"),"https://github.com/example/project/pull/1");
+  for(const value of ["javascript:alert(1)","https://user:password@host/pull/1","https://host/a\nb","file:///tmp/a",null])assert.equal(safePrUrl(value),null);
+});

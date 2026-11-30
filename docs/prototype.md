@@ -6,6 +6,13 @@ does not block implementation (D012). See the [execution report](execution-repor
 
 ## Available behavior
 
+The latest [Firstmate integration](firstmate.md) supplies official backlog and
+task-state groups (Needs attention, In progress, Queued, Completed), with
+view-only holds/decisions and task details. This supersedes the earlier
+Pending/All behavior described in the professional-layout baseline below.
+Fleet polling is separate from hc identity polling and keeps unavailable/stale
+source data explicit. Replies and new requests still go through Firstmate.
+
 - Original animated pixel-art ships/crew, workspace selection and reported
   agent status; unknown activity remains static.
 - Remote Firstmate metadata board with home/task/session verification, bounded

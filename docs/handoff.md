@@ -20,6 +20,25 @@ tenant or test-PR publication destination was selected; do not infer those targe
 
 ## Current implementation
 
+The latest task-board increment replaces Pending/All with Needs attention,
+In progress, Queued and Completed. It consumes the installed Firstmate's
+official snapshot through canonical src/firstmate_fleet.py, independently of
+the lightweight hc identity adapter. Cards open details with hold/decision
+text, dependencies, state provenance, separate Core activity, context and
+recorded PR/report links. Decisions remain view-only; no coordinator messages
+or lifecycle mutations are implemented. See [Firstmate integration](firstmate.md).
+The actual active home/checkout was verified before running its observation
+command; 30 backlog rows and three task records were returned in roughly six
+seconds. Fifteen Windows Node groups, three Debian WSL Python tests and native
+checks passed. The daily installation loaded the official schema/records and
+preserved shipped files and workspace/tab/pane selection. New task-card pointer
+interaction and other-client acceptance remain individually unverified. The
+user approved the installed result and requested this local commit on
+2026-11-30. The follow-up commit after 42a3333 records this task-board increment.
+Raw evidence is ignored under .local/fleet-* and
+.local/*official-fleet*.json. Firstmate itself and its workers were not updated
+or restarted; its own snapshot may refresh observational remote-summary caches.
+
 The 2026-11-30 professional-workspace revision supersedes the decorative
 pixel-art sidebar (D015). The current layout composes native spaces, agents and
 the workspace-chrome footer individually, retaining machine grouping, Git
@@ -27,8 +46,9 @@ context, global agent status groups, Settings and Add machine. One owned
 40-logical-pixel draggable title row combines SmartMate, search, tabs, actions
 and platform window controls; the system titlebar is hidden. No harbor/large
 sprites are shown. The 22-pixel context footer and focused tools remain.
-Tasks defaults to Pending with an All filter and only uses the selected
-machine's configured home; local/unconfigured workspaces show an empty state.
+That revision introduced Pending/All; the latest increment above supersedes
+those filters. Task sources still match the selected machine's configured home;
+local/unconfigured workspaces show an empty state.
 Read [UX review](ux-review.md) for current and historical evidence boundaries.
 The revision is installed and selected in the daily app. Eleven Windows Node
 groups and changed-module native checks passed. Maximized/restored lab and
@@ -122,8 +142,8 @@ owned clone of Herdr 0.1.18 files) and smart-mate-file-menu. It copies a clicked
 file/folder's path relative to the displayed tree root or its full host path,
 using the client clipboard API. It is installed in the daily app; original
 Files, main layout, settings and keys hashes were preserved. Native checks,
-path checks and the 11 existing tests passed; manual copy/paste acceptance is
-pending. These changes are included with the professional-layout follow-up
+path checks and the 11 existing tests passed. The user confirmed copy/paste
+after installation. These changes are included with the professional-layout follow-up
 commit after checkpoint 8c4c877.
 
 The user asked how to use SmartMate in the current daily Herdr. The package was

@@ -5,6 +5,7 @@ Initial baseline: **2026-11-29**. Status: **populated Windows laboratory and iso
 | Document | Contents |
 | --- | --- |
 | [Session handoff](handoff.md) | Current project state and instructions for resuming after the folder rename. |
+| [Firstmate task board](firstmate.md) | Official snapshot, task groups/details, polling, identity guards and acceptance evidence. |
 | [P0 inventory](inventory.md) | Observed metadata, repeatable read-only probe, compatibility findings, and remaining continuity evidence. |
 | [Core/Desktop prototype](prototype.md) | Owned layout, VS Code folder action, isolated configuration, tests, and functional limits. |
 | [Execution report](execution-report.md) | Autonomous implementation results, fixture evidence, failures, and remaining acceptance work. |

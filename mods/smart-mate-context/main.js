@@ -14,16 +14,50 @@ export default class SmartMateContext extends View {
   snapshotLoading=false;
   nextRead=0;
   sourceKey="";
+  fleetLoading=false;
+  nextFleetRead=0;
+  fleetSourceKey="";
 
   source(){const config=props()??{}, machine=spaces().find(item=>item.id===focused()?.space)?.machine;
-    return [config.firstmate,...(config.firstmateHomes??[])].find(item=>item?.machine===machine)??config.firstmate;}
+    return machine?[config.firstmate,...(config.firstmateHomes??[])].find(item=>item?.machine===machine):null;}
+
+  refreshFleet(cx){
+    const config=this.source();if(!config||this.fleetLoading)return;
+    const key=`${config.machine}:${config.home}`;
+    this.fleetSourceKey=key;this.nextFleetRead=Date.now()+60000;
+    if(machines().find(item=>item.name===config.machine)?.layout!=="ready"){
+      const previous=shared("smartmate.fleetSnapshot");
+      setShared("smartmate.fleetSnapshot",{...(previous?.machine===config.machine&&previous.home===config.home?previous:{}),
+        machine:config.machine,home:config.home,error:"Executor disconnected"});return;
+    }
+    this.fleetLoading=true;setShared("smartmate.fleetReading",key);
+    cx.spawn(async taskCx=>{
+      try{
+        const source=await readTextFile(`${appHome()}/mods/smart-mate-context/fleet.py`);
+        if(!source)throw new Error("Fleet adapter is unavailable");
+        const result=await exec("python3",["-c",source,"--home",config.home],{on:config.machine,timeout:24000});
+        if(result.code!==0)throw new Error("Cannot read official Firstmate snapshot");
+        const value=JSON.parse(result.stdout);
+        if(value.schema_version!==1||value.home!==config.home)throw new Error("Unexpected fleet home");
+        if(value.error)throw new Error(value.error);
+        if(value.fleet?.schema!=="fm-fleet-snapshot.v1"||value.fleet.fm_home!==config.home
+          ||!Array.isArray(value.fleet.tasks)||!Array.isArray(value.fleet.backlog?.records))throw new Error("Unexpected fleet schema");
+        const current=this.source();if(current?.machine!==config.machine||current.home!==config.home)return;
+        setShared("smartmate.fleetSnapshot",{...value,machine:config.machine,receivedAt:Date.now()});
+      }catch(error){const current=this.source();if(current?.machine===config.machine&&current.home===config.home){
+        const previous=shared("smartmate.fleetSnapshot");
+        setShared("smartmate.fleetSnapshot",{...(previous?.machine===config.machine&&previous.home===config.home?previous:{}),
+          machine:config.machine,home:config.home,error:error.message});
+      }}finally{this.fleetLoading=false;setShared("smartmate.fleetReading",null);taskCx.notify();}
+    });
+  }
 
   refresh(cx){
     const config=this.source();if(!config||this.snapshotLoading)return;
     this.sourceKey=`${config.machine}:${config.home}`;this.nextRead=Date.now()+10000;
     if(machines().find(item=>item.name===config.machine)?.layout!=="ready"){
       const previous=shared("smartmate.snapshot");
-      setShared("smartmate.snapshot",{...previous,error:"Executor disconnected",machine:config.machine,home:config.home});return;
+      setShared("smartmate.snapshot",{...(previous?.machine===config.machine&&previous.home===config.home?previous:{}),error:"Executor disconnected",machine:config.machine,home:config.home});return;
     }
     this.snapshotLoading=true;setShared("smartmate.snapshotReading",this.sourceKey);
     cx.spawn(async taskCx=>{
@@ -37,7 +71,8 @@ export default class SmartMateContext extends View {
         const current=this.source();if(current?.machine!==config.machine||current?.home!==config.home)return;
         setShared("smartmate.snapshot",{...snapshot,machine:config.machine,receivedAt:Date.now()});
       }catch(error){const current=this.source();if(current?.machine===config.machine&&current?.home===config.home){
-        setShared("smartmate.snapshot",{...shared("smartmate.snapshot"),machine:config.machine,home:config.home,error:error.message});
+        const previous=shared("smartmate.snapshot");
+        setShared("smartmate.snapshot",{...(previous?.machine===config.machine&&previous.home===config.home?previous:{}),machine:config.machine,home:config.home,error:error.message});
       }}finally{this.snapshotLoading=false;setShared("smartmate.snapshotReading",null);taskCx.notify();}
     });
   }
@@ -45,14 +80,16 @@ export default class SmartMateContext extends View {
   init(_props, cx) {
     if (checking()) return;
     this.refresh(cx);
+    this.refreshFleet(cx);
     cx.timer.every(1000,timerCx=>{
       const source=this.source(),key=`${source?.machine}:${source?.home}`;
       if(window()?.visible!==false&&(key!==this.sourceKey||Date.now()>=this.nextRead))this.refresh(timerCx);
+      if(window()?.visible!==false&&(key!==this.fleetSourceKey||Date.now()>=this.nextFleetRead))this.refreshFleet(timerCx);
     });
     cx.spawn(async taskCx => {
       for (;;) {
         const command = await nextCommand();
-        if(command==="refresh")this.refresh(taskCx);
+        if(command==="refresh"){this.refresh(taskCx);this.refreshFleet(taskCx);}
         if (command === "open") {
           const displayed=shared("smartmate.editorRequest");setShared("smartmate.editorRequest",null);
           try { await this.open(displayed??currentTarget(), taskCx); }

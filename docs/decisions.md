@@ -88,9 +88,25 @@ window with a 40-logical-pixel draggable title row, native window commands and
 platform-aware controls. Pointer drag, double-click and Windows Snap behavior
 still require manual acceptance; macOS/Linux client acceptance remains open.
 
-Tasks defaults to Pending (blocked or no verified compatible Core worker), with
+That initial revision used Pending (blocked or no verified compatible Core worker), with
 All available. This is a navigation filter, not an inferred Firstmate hold
 status. Only show a configured task source matching the selected machine.
+
+## D016 — Official Firstmate snapshot and read-only task details
+
+**Status: user-authorized on 2026-11-30; implemented and exercised on Windows.**
+Use the configured home's installed fm-fleet-snapshot.v1 contract instead of
+reimplementing backlog/hold semantics. Pin home identity, bound observation
+time/output and disclose observational cache refreshes. Keep 60-second fleet
+reads independent of the 10-second hc identity loop so backlog latency cannot
+block editor navigation. Preserve same-home cached data with stale warnings.
+
+Render attention/in-progress/queued/completed groups, explicit holds/decisions,
+dependencies and task details. Current task state, Core activity and historical
+events are separate. Backlog completion does not prove merge or deployment.
+Older homes retain metadata-only fallback. No inbox submission, hold answer,
+worker lifecycle change or cross-home aggregation is delivered by this increment.
+See [Firstmate integration](firstmate.md) for evidence and bounds.
 
 ## Remaining inventory questions
 

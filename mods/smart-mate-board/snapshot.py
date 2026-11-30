@@ -31,7 +31,8 @@ def snapshot(home):
         fields = dict(line.split("=", 1) for line in path.read_text().splitlines() if "=" in line)
         task = {"id": path.stem, "backend": fields.get("backend", "unknown"),
                 "worktree": fields.get("worktree"), "branch": fields.get("branch"),
-                "kind": fields.get("kind"), "verified": False, "status": "unknown"}
+                "kind": fields.get("kind"), "spawn_gen": fields.get("spawn_gen"),
+                "verified": False, "status": "unknown"}
         tasks.append(task)
         if task["backend"] != "hc":
             task["reason"] = "Legacy runtime; hc navigation unavailable"

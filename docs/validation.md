@@ -2,6 +2,16 @@
 
 ## Current status
 
+The latest [Firstmate integration](firstmate.md) passed 15 Node groups on
+Windows and three Python adapter tests on Debian WSL. It was exercised against
+the actual installed official snapshot and rendered in the lab/daily app with
+30 backlog records. Source/generation isolation, explicit hold buckets, stale
+navigation, history/current-state separation, process time/output bounds and
+metadata-only fallback were checked. Filter/inspect native commands rendered
+real task/hold details; physical clicks, scrolling, dependency navigation,
+recorded PR opening and other-client acceptance remain pending. The user has
+confirmed the earlier file-tree path-copy actions and general layout behavior.
+
 The 2026-11-30 D015 revision passed 11 Windows Node groups and changed-module
 native checks, with inspected maximized/restored lab and daily captures. It
 restores machine/workspace context, global agent status and footer controls,

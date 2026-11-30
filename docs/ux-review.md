@@ -1,5 +1,22 @@
 # Workspace UX evidence
 
+## Official task-board increment — 2026-11-30
+
+Four groups replace Pending/All: Needs attention, In progress, Queued and
+Completed. Cards use durable task titles with separate hold/task-state labels.
+Details retain state provenance, separate Core activity, decisions/hold reasons,
+dependencies, context and recorded resource paths. Deferred, dependency-blocked
+and aged holds follow upstream classification rather than prose inference.
+No worker sprites or new top-level toolbar/controller were added.
+
+Real official data rendered in the lab (30 records) and task/hold details were
+inspected through native frames. Explicit native filter/inspect commands were
+used, without typing into workers. The daily installation loaded the official
+schema and inventory without errors. Changed modules passed native checks;
+15 Windows Node groups and three Debian WSL Python tests passed. This is not
+independent review or proof of physical card clicks/scrolling, dependency links,
+PR opening or other-client acceptance. See [integration evidence](firstmate.md).
+
 ## Professional workspace revision — 2026-11-30
 
 The user's comparison with the default layout identified lost machine grouping,

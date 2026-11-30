@@ -18,5 +18,6 @@ export function build() {
   for(const mod of ["smart-mate-context","smart-mate-board"]) {
     writeFileSync(join(root,"mods",mod,"snapshot.py"),"# Generated from src/firstmate_snapshot.py.\n"+readFileSync(join(root,"src/firstmate_snapshot.py"),"utf8"));
   }
+  writeFileSync(join(root,"mods/smart-mate-context/fleet.py"),"# Generated from src/firstmate_fleet.py.\n"+readFileSync(join(root,"src/firstmate_fleet.py"),"utf8"));
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) build();

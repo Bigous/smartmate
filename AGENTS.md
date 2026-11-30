@@ -61,6 +61,13 @@ src/firstmate_snapshot.py remain canonical build inputs. Task polling must not
 depend on task-panel visibility. Windows header drag/Snap and other clients
 still require manual acceptance.
 
+The latest D016 task increment supersedes Pending/All with official snapshot
+groups and view-only details. Read docs/firstmate.md before changing the board.
+src/firstmate_fleet.py is another canonical build input. Keep fleet polling
+independent of hc identity polling; preserve schema/home/generation checks and
+observation budgets. Do not infer decisions from status-log prose or equate
+backlog completion with delivery. Inbox/hold mutation is not part of this increment.
+
 At the original documentation baseline on 2026-11-29, only documentation and Git housekeeping files existed, with no implemented integration. That baseline is superseded by the resumed-session handoff. The original analysis observed Windows Herdr 0.1.18, Core 0.1.22, and VS Code extensions for PRs, Remote SSH, and WSL; consult the inventory for current observations and their limits.
 
 ## Architecture rules
