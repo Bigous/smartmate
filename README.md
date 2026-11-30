@@ -68,3 +68,4 @@ Primary references: [Herdr](https://herdr.dev/), [Firstmate](https://github.com/
 
 - Search tasks by title, ID, branch or project with accent-insensitive matching; combine search with a source-scoped project dropdown. Group counts reflect the filters.
 - Tasks shows a fresh attention count and a new-item dot, scoped by machine/home. Opening Tasks acknowledges the displayed decision versions; stale data shows a question mark.
+- Inbox / New request saves drafts per Firstmate source and submits through the official idempotent Inbox. Saved, announced and acknowledged outcomes stay distinct; refresh receipts to read replies. New requests are sent only by the explicit Send button.

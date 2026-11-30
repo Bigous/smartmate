@@ -1,7 +1,8 @@
 import { View, div, svg } from "gpui-kit";
-import { h_flex, v_flex, Input, InputState } from "gpui-base";
+import { h_flex, v_flex, Input, InputState, Editor, EditorState } from "gpui-base";
 import { props, theme, run, shared, nextCommand, checking, spaces, focused, openOverlay } from "herdr";
-import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks } from "./model.js";
+import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity } from "./model.js";
+import { firstmateAction } from "./operations.js";
 
 const labels = { working:"Working", parked:"Validation gate", paused:"Paused", done:"Done reported",
   blocked:"Blocked", failed:"Failed", idle:"Idle", unknown:"Unknown" };
@@ -13,6 +14,10 @@ export default class SmartMateBoard extends View {
   filter = "attention";
   selected = null;
   sourceKey = "";
+  mode="tasks";
+  actionBusy=false;
+  actionMessage="";
+  inbox=null;
 
   source() {
     const machine=spaces().find(item=>item.id===focused()?.space)?.machine;
@@ -22,6 +27,8 @@ export default class SmartMateBoard extends View {
   init(_props,cx) {
     this.search=InputState.new({placeholder:"Search title, ID, branch or project"});
     this.search.on("change",(_event,cx)=>cx.notify());
+    this.requestEditor=EditorState.new({language:"md",value:""});
+    this.requestEditor.on("change",(_event,cx)=>{this.saveInboxDraft();cx.notify();});
     if(checking())return;
     run("smart-mate-context.refresh");
     cx.spawn(async taskCx=>{for(;;){
@@ -29,12 +36,62 @@ export default class SmartMateBoard extends View {
       if(command==="refresh")run("smart-mate-context.refresh");
       if(taskGroups.some(([id])=>id===command)){this.filter=command;this.selected=null;}
       if(command==="back")this.selected=null;
+      if(command==="inbox"){this.mode="inbox";this.selected=null;this.loadInbox(taskCx);}
       if(command==="inspect"){
         const board=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source());
         this.selected=board.rows.find(row=>row.group===this.filter)?.id??null;
       }
       taskCx.notify();
     }});
+  }
+
+  draftKey(){return "inbox-draft:"+sourceIdentity(this.source());}
+  saveInboxDraft(){if(this.source())localStorage.setItem(this.draftKey(),JSON.stringify({text:this.requestEditor.value(),attempt:this.inboxAttempt??null}));}
+  async loadInbox(cx){
+    if(this.actionBusy)return;
+    const source=this.source();if(!source)return;
+    this.actionBusy=true;this.actionMessage="Reading Inbox receipts…";cx.notify();
+    try{const value=await firstmateAction(source,{action:"inbox_status"},()=>this.source());
+      if(sourceIdentity(source)===sourceIdentity(this.source())){this.inbox=value;this.actionMessage="Inbox receipts refreshed.";}
+    }catch(error){this.actionMessage=error.message;}finally{this.actionBusy=false;cx.notify();}
+  }
+  async sendRequest(cx){
+    if(this.actionBusy)return;
+    const source=this.source(),text=this.requestEditor.value();if(!source||!text.trim())return;
+    if(this.inboxAttempt&&this.inboxAttempt.text!==text){this.actionMessage="Start a new request before changing a submitted draft.";cx.notify();return;}
+    this.inboxAttempt??={id:"smartmate-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2),text};
+    const attempt=this.inboxAttempt;this.saveInboxDraft();this.actionBusy=true;this.actionMessage="Submitting request…";cx.notify();
+    try{const value=await firstmateAction(source,{action:"inbox_note",request_id:attempt.id,text:attempt.text},()=>this.source());
+      if(sourceIdentity(source)===sourceIdentity(this.source())){
+        attempt.saved=value.note.saved;attempt.note=value.note;
+        this.actionMessage=value.warning??(value.note.acknowledged?"Request already acknowledged.":value.note.announced?"Request saved and announced to Firstmate.":"Request saved; announcement unconfirmed.");
+        this.saveInboxDraft();
+      }
+    }catch(error){this.actionMessage=error.message+" Retry uses the same request ID.";}
+    finally{this.actionBusy=false;cx.notify();}
+  }
+  inboxView(t){
+    const receipts=this.inbox?.receipts,ready=this.inbox?.ready;
+    const notes=[...(receipts?.pending??[]).map(note=>({...note,stage:"Pending"})),...(receipts?.handled??[]).map(note=>({...note,stage:"Acknowledged"}))];
+    return v_flex().px(12).pb(12).gap(8).flex_1().min_h(0).overflow_y_scrollbar()
+      .child(this.button("inbox-back","← Back to tasks",(_event,cx)=>{this.mode="tasks";cx.notify();},t))
+      .child(div().text_size(13).font_semibold().child("New request"))
+      .child(div().text_size(11).text_color(t.muted).whitespace_normal().child("Save a request for this Firstmate home. It will be picked up through the official Inbox."))
+      .child(Editor.new(this.requestEditor).h(120).flex_none().text_size(12))
+      .child(h_flex().gap(5).flex_wrap()
+        .child(this.button("inbox-send",this.inboxAttempt?"Retry same request":"Send to Firstmate",(_e,cx)=>cx.spawn(taskCx=>this.sendRequest(taskCx)),t)
+          .disabled(this.actionBusy||!this.requestEditor.value().trim()||Boolean(this.inboxAttempt?.saved)))
+        .child(this.button("inbox-new","New draft",(_e,cx)=>{if(this.actionBusy)return;this.inboxAttempt=null;this.requestEditor.set_value("");this.saveInboxDraft();this.actionMessage="New draft.";cx.notify();},t).disabled(this.actionBusy)))
+      .child(this.button("inbox-refresh","Refresh receipts",(_e,cx)=>cx.spawn(taskCx=>this.loadInbox(taskCx)),t).disabled(this.actionBusy))
+      .child(div().text_size(11).text_color(t.muted).whitespace_normal().child(this.actionMessage))
+      .when(Boolean(ready),el=>el.child(div().text_size(11).text_color(t.muted).whitespace_normal()
+        .child(`Coordinator readiness: ${ready?.can_receive===true?"can receive":ready?.can_receive===false?"not ready":"unknown"} · ${ready?.posture?.state??"unknown posture"}`)))
+      .when(Boolean(receipts?.omitted?.length),el=>el.child(div().text_size(10).text_color(t.blocked).child("Receipt list is bounded; additional records were omitted.")))
+      .children(notes.map(note=>v_flex().p(8).gap(4).rounded(4).bg(t.chrome).flex_none()
+        .child(div().text_size(10).text_color(t.muted).child(`${note.stage} · ${note.id}`))
+        .child(div().text_size(11).whitespace_normal().child(String(note.body??"").slice(0,2000)))
+        .when(Boolean(receipts?.replies?.find(reply=>reply.id===note.id)),el=>el.child(div().text_size(11).whitespace_normal()
+          .child("Reply: "+receipts.replies.find(reply=>reply.id===note.id).body)))));
   }
 
   button(id,label,action,t,active=false) {
@@ -102,7 +159,8 @@ export default class SmartMateBoard extends View {
   render() {
     const t=theme(),config=this.source(),fleet=shared("smartmate.fleetSnapshot"),runtime=shared("smartmate.snapshot");
     const key=config?`${config.machine}:${config.home}`:"";
-    if(key!==this.sourceKey){this.sourceKey=key;this.selected=null;this.filter="attention";this.search.set_value("");}
+    if(key!==this.sourceKey){this.sourceKey=key;this.selected=null;this.filter="attention";this.search.set_value("");this.mode="tasks";this.inbox=null;this.actionMessage="";this.inboxAttempt=null;
+      try{const draft=JSON.parse(localStorage.getItem(this.draftKey())??"null");this.inboxAttempt=draft?.attempt??null;this.requestEditor.set_value(draft?.text??"");}catch{this.requestEditor.set_value("");}}
     const board=taskBoard(fleet,runtime,config),fresh=fleetFresh(fleet,config);
     const sourceMatches=Boolean(config&&fleet?.machine===config.machine&&fleet.home===config.home);
     const reading=Boolean(config&&shared("smartmate.fleetReading")===key);
@@ -126,13 +184,15 @@ export default class SmartMateBoard extends View {
         .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.muted)
           .tooltip(config?.home??"No Firstmate home configured for this machine")
           .child(config?`Firstmate · ${config.label??config.machine}`:"Select a configured remote workspace")))
+      .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
+        .child(this.button("smartmate-new-request","Inbox / New request",(_e,cx)=>{this.mode="inbox";cx.spawn(taskCx=>this.loadInbox(taskCx));cx.notify();},t))))
       .when(Boolean(config)&&(!fresh||reading),el=>el.child(div().mx(12).mb(8).p(8).rounded(4).bg(t.chrome)
         .text_size(10.5).text_color(t.muted).whitespace_normal()
         .child(reading?"Refreshing official backlog… Last observation remains visible."
           :sourceMatches&&fleet.error?fleet.error:"Official backlog is stale or unavailable. Refresh to retry.")))
       .when(Boolean(config)&&board.warnings.length>0,el=>el.child(div().mx(12).mb(8).text_size(10).text_color(t.blocked)
         .whitespace_normal().child(board.warnings.join(" "))))
-      .when(!selected,el=>el.child(v_flex().px(12).pb(10).gap(5).flex_none()
+      .when(!selected&&this.mode==="tasks",el=>el.child(v_flex().px(12).pb(10).gap(5).flex_none()
         .child(Input.new(this.search).h(30).px(8).rounded(4).bg(t.background).border_1().border_color(t.input).text_size(11).text_color(t.foreground))
         .child(this.button("smartmate-project-filter",`Project: ${project||"All"} ▾`,()=>openOverlay({mod:"smart-mate-project-menu",kind:"popup",width:260,
           props:{source:key,projects:[...new Set(board.rows.map(row=>row.project).filter(Boolean))].sort()}}),t))
@@ -141,7 +201,8 @@ export default class SmartMateBoard extends View {
             this.filter=id;this.selected=null;cx.notify();
           },t,this.filter===id).flex_1().min_w(0)))))))
       .when(Boolean(selected),el=>el.child(this.detail(selected,board,config,t)))
-      .when(!selected,el=>el.child(v_flex().id("smartmate-task-list").px(12).pb(10).gap(6).flex_1().min_h(0).overflow_y_scrollbar()
+      .when(this.mode==="inbox",el=>el.child(this.inboxView(t)))
+      .when(!selected&&this.mode==="tasks",el=>el.child(v_flex().id("smartmate-task-list").px(12).pb(10).gap(6).flex_1().min_h(0).overflow_y_scrollbar()
         .children(visible.map(row=>v_flex().id("task-"+row.id).p(10).gap(6).flex_none().rounded(5).border_1().border_color(t.border).bg(t.chrome)
           .hover(item=>item.bg(t.hover)).cursor_pointer().accessibility_label("Task details: "+row.title)
           .on_click((_event,cx)=>{this.selected=row.id;cx.notify();})
