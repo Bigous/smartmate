@@ -224,6 +224,41 @@ export default class SmartMateBoard extends View {
 
   reviewKey(row,config){return JSON.stringify([sourceIdentity(config),row.id,row.generation,row.pr,row.prHead]);}
   resourceKey(row,source){return JSON.stringify([sourceIdentity(source),row.id,row.generation,row.worktree]);}
+  configuredRunbooks(row){const source=this.source();return (props()?.runbooks??[]).filter(entry=>entry.machine===source?.machine&&entry.home===source?.home&&entry.worktree===row.worktree&&(!entry.taskId||entry.taskId===row.id));}
+  async loadRuns(row,cx){
+    if(this.actionBusy)return;const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;this.runsKey=key;this.runsMessage="Reading durable runbook results…";cx.notify();
+    try{const value=await firstmateAction(source,{action:"runbook_list",task:row.id},()=>this.source());
+      if(sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id){this.runbookJobs={key,jobs:value.jobs};this.runsMessage="Runbook results refreshed.";}
+    }catch(error){this.runsMessage=error.message;}finally{this.actionBusy=false;cx.notify();}
+  }
+  async startRunbook(row,profile,cx){
+    if(this.actionBusy||!this.configuredRunbooks(row).includes(profile))return;
+    const source=this.source(),key=this.resourceKey(row,source);
+    const current=this.runbookJobs?.key===key?this.runbookJobs.jobs.find(job=>job.profile_id===profile.id):null;
+    if(current&&!["completed","failed"].includes(current.state.stage)){this.runsMessage="Refresh and reconcile the existing run before starting another.";cx.notify();return;}
+    const storage="runbook-attempt:"+key+":"+profile.id;
+    let id=localStorage.getItem(storage);if(!id||current&&["completed","failed"].includes(current.state.stage))id="run-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+    localStorage.setItem(storage,id);this.actionBusy=true;this.runsKey=key;this.runsMessage="Starting configured runbook…";cx.notify();
+    try{const value=await firstmateAction(source,{action:"runbook_start",task:row.id,generation:row.generation,root:row.worktree,job:id,profile},()=>this.source());
+      if(sourceIdentity(source)===sourceIdentity(this.source())){this.runbookJobs={key,jobs:[value.job,...(this.runbookJobs?.key===key?this.runbookJobs.jobs:[]).filter(job=>job.id!==value.job.id)]};this.runsMessage="Run started on the executor. Refresh results to follow it.";}
+    }catch(error){this.runsMessage=error.message+" The attempt ID was retained; no automatic retry was performed.";}
+    finally{this.actionBusy=false;cx.notify();}
+  }
+  runbooksView(row,config,t){
+    const entries=this.configuredRunbooks(row),key=this.resourceKey(row,config),jobs=this.runbookJobs?.key===key?this.runbookJobs.jobs:[];
+    return v_flex().gap(7).min_w(0)
+      .when(!entries.length,el=>el.child(div().text_size(11).text_color(t.muted).child("No runbooks configured for this worktree.")))
+      .children(entries.map((entry,index)=>v_flex().gap(4).p(8).rounded(4).bg(t.background).flex_none()
+        .child(div().text_size(12).font_semibold().child(entry.label))
+        .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(`Working directory: ${row.worktree}/${entry.cwd??"."}\n${entry.argv.join(" ")}`))
+        .child(this.button("runbook-start-"+index,"Run on executor",(_e,cx)=>cx.spawn(taskCx=>this.startRunbook(row,entry,taskCx)),t).disabled(this.actionBusy))))
+      .child(this.button("runbook-refresh","Refresh run results",(_e,cx)=>cx.spawn(taskCx=>this.loadRuns(row,taskCx)),t).disabled(this.actionBusy))
+      .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(this.runsKey===key?this.runsMessage??"":""))
+      .children(jobs.map((job,index)=>v_flex().gap(4).p(8).rounded(4).bg(t.background).flex_none()
+        .child(div().text_size(11).whitespace_normal().child(`${job.label??job.profile_id} · ${job.state.stage} · exit ${job.state.exit_code??"unknown"}`))
+        .when(Boolean(job.state.error),el=>el.child(div().text_size(10).text_color(t.blocked).whitespace_normal().child(job.state.error)))
+        .child(div().text_size(10).text_color(t.dim).whitespace_normal().child(job.output||"No output recorded yet."))));
+  }
   async loadResources(row,cx){
     if(this.actionBusy)return;
     const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;this.resourcesMessage="Reading task attachments…";this.resourcesKey=key;this.resourcePreview=null;cx.notify();
@@ -357,6 +392,7 @@ export default class SmartMateBoard extends View {
         .when(Boolean(row.completion),el=>el.child(div().text_size(11).text_color(t.muted).whitespace_normal().child(row.completion)))))
       .child(section("PR / VALIDATION",this.reviewView(row,config,t)))
       .child(section("REPORTS / ARTIFACTS / DATA",this.resourcesView(row,config,t)))
+      .child(section("WORKTREE RUNBOOKS",this.runbooksView(row,config,t)))
       .when(Boolean(row.holdReason||row.decisions?.length),el=>el.child(section("DECISIONS / HOLDS",v_flex().gap(8)
         .when(Boolean(row.holdReason),content=>content.child(field("Recorded question / reason (up to 8,000 characters)",row.holdReason)))
         .when(Boolean(row.holdKind),content=>content.child(field("Hold kind",row.holdKind)))
