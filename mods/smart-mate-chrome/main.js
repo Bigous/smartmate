@@ -19,7 +19,7 @@ export default class SmartMateChrome extends View {
     this.autoCollapsed=Boolean(shared("smartmate.sidebarAuto"));
     this.manualSidebar=Boolean(shared("smartmate.sidebarManual"));
     setWindowTitle("SmartMate");
-    cx.timer.every(500,timerCx=>{this.workspacePreferences();timerCx.notify();});
+    cx.timer.every(500,timerCx=>{this.workspacePreferences();this.responsive();timerCx.notify();});
     if(find(layout(),"panel-body")?.active==="tools"&&shared("smartmate.toolSection")==="artifacts"){
       setShared("smartmate.taskView","artifacts");
       setShared("smartmate.artifactIntent",{id:Date.now()+"-migrated",preferTask:false});
@@ -135,11 +135,12 @@ export default class SmartMateChrome extends View {
       .child(div().id("smartmate-new-tab").size(26).flex_none().rounded(5).text_color(t.muted).tooltip("New terminal or agent")
         .on_mouse_down("left",stop).on_click(()=>openOverlay({mod:"new-menu",kind:"popup",width:250,height:512})).child(svg("mods/smart-mate-chrome/plus.svg").size(14)))
       .child(div().w(1).h(16).mx(4).bg(t.border))
+      .child(h_flex().id("smartmate-action-scroll").min_w(0).flex_none().gap(3).when(this.width<720,el=>el.w(170).overflow_x_scrollbar())
       .children(panels.map(([id,label,icon])=>action(`smartmate-panel-${id}`,label,icon,()=>this.toggle(id),selected===id)
         .when(id==="tasks"&&Boolean(source),el=>el
           .tooltip(attention.fresh?`${attention.count} need attention · ${attention.unseen} new since last opened`:"Task data stale or unavailable")
           .child(div().text_size(10).text_color(attention.unseen?t.blocked:t.muted).child(attention.fresh?String(attention.count):"?"))
-          .when(attention.unseen>0,button=>button.child(div().size(5).rounded(3).bg(t.blocked))))))
+          .when(attention.unseen>0,button=>button.child(div().size(5).rounded(3).bg(t.blocked)))))))
       .child(div().w(1).h(16).mx(4).bg(t.border))
       .child(h_flex().id("smartmate-vscode").h(28).px(9).gap(5).flex_none().items_center().rounded(5).text_size(11.5)
         .bg(target?t.selected:t.chrome).text_color(target?t.accent:t.dim).disabled(!target)

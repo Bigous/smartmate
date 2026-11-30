@@ -6,7 +6,7 @@ A visual workspace for developing and improving **SmartComex.io**, bringing Herd
 
 The project provides an independently composed workspace with direct access to each task's code, database work, pull requests, and artifacts. This repository owns the layout and its toolbar/controller, while reusing selected native Herdr navigation modules. Grand Fleet is a design reference, not a fork or runtime dependency.
 
-**Current status: working Windows laboratory and daily installation, with partial roadmap acceptance.** A single custom title row combines SmartMate, tabs, task actions and window controls. Native machine/workspace navigation, agent status groups, Settings and Add machine restore operational context; the decorative harbor and large sprites are absent from the current layout. Tasks reads the official Firstmate snapshot with Needs attention, In progress, Queued and Completed groups, plus task details, dependencies and guarded captain-hold responses. Verified context, VS Code actions, editing, Git/review drafts and Data/Artifacts records are available. Thirty-five Node groups pass on Windows and 20 Python tests pass on Debian WSL with the upstream fixture configured; earlier Windows/Debian and visual evidence has the limits recorded in [UX evidence](docs/ux-review.md) and the [execution report](docs/execution-report.md). This is not a production or three-platform release.
+**Current status: working Windows laboratory and daily installation, with partial roadmap acceptance.** A single custom title row combines SmartMate, tabs, task actions and window controls. Native machine/workspace navigation, agent status groups, Settings and Add machine restore operational context; the decorative harbor and large sprites are absent from the current layout. Tasks reads the official Firstmate snapshot with Needs attention, In progress, Queued and Completed groups, plus task details, dependencies and guarded captain-hold responses. Verified context, VS Code actions, editing, Git/review drafts and Data/Artifacts records are available. Forty-two Node groups pass on Windows and 20 Python tests pass on Debian WSL with the upstream fixture configured; earlier Windows/Debian and visual evidence has the limits recorded in [UX evidence](docs/ux-review.md) and the [execution report](docs/execution-report.md). This is not a production or three-platform release.
 
 ![SmartMate fictional native demonstration](preview.png)
 
@@ -98,6 +98,8 @@ The [task workspace evidence](docs/task-workspace.md) records actual host/client
 
 The layout, owned modules, [RECIPE.md](RECIPE.md) and native [preview.png](preview.png) are prepared for gallery discovery. The `herdr-layout` topic has not been activated as part of this preparation. [Capture and publication steps](docs/gallery.md) keep the indexing trigger separate from reviewing the assets.
 
+## Daily productivity
+
 - Attention center combines current task decisions with recently inspected failed PR/validation checks and runbook jobs. Failure observations expire after 90 seconds and remain source/generation scoped; checks and job reads are on demand.
 
 - Favorites / Recent keeps pinned tasks and configured applications per machine/home/session. Editor keeps file favorites/recent paths per worktree/task. Lists are client-persistent and bounded; opening revalidates current targets, and application mappings still require preview verification.
@@ -106,6 +108,10 @@ The layout, owned modules, [RECIPE.md](RECIPE.md) and native [preview.png](previ
 
 - Task > Delivery summary reads Git branch/revision/changed paths, PR/checks, validation, verified attachments and worktree job results in one view. Each unavailable section stays explicit, revision mismatches remain visible, and observations become stale after 90 seconds. Refresh is read-only and never declares a task delivered.
 
-- The footer connection indicator and Tasks > Connection separate Core disconnection, identity-read errors, official Firstmate-read errors and stale observations. Diagnostics shows last successful read times and offers read-only retry; it does not restart workers or guess whether VPN/SSH caused a disconnect.
+- The footer connection indicator and Tasks > More > Connection separate Core disconnection, identity-read errors, official Firstmate-read errors and stale observations. Diagnostics shows last successful read times and offers read-only retry; it does not restart workers or guess whether VPN/SSH caused a disconnect.
 
-- Tasks > View preferences offers compact task cards and panel/sidebar width controls. Widths, visible panel and task/artifact view persist per workspace; task filters, search and inspected task additionally retain home/session scope. Restoring a view never submits a draft or opens a worker automatically.
+- Tasks > More > View preferences offers compact task cards and panel/sidebar width controls. Widths, visible panel and task/artifact view persist per workspace; task filters, search and inspected task additionally retain home/session scope. Restoring a view never submits a draft or opens a worker automatically.
+
+- Tasks supports native pane focus, Up/Down/Enter list navigation, Escape to return, task-search focus and command-palette navigation. Keyboard help lists the supported paths. Answer editors keep their own keys and never submit through navigation. Narrow headers provide a scrollable tool strip and editor controls wrap. Full platform accessibility acceptance remains open.
+
+See [productivity behavior and acceptance](docs/productivity.md) for entry points, persistence and validation limits.

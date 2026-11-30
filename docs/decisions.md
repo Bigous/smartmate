@@ -178,3 +178,13 @@ choice despite the current secondmate spawn limitation.
 | Which Windows, macOS, and Ubuntu versions/CPUs must be supported? | Release and test matrix. |
 
 These gaps do not prevent documentation or isolated component development. Resolve them before dependent operations, using available discovery and without asking the user for information already accessible in the authorized environment.
+
+## D020 — Client-local productivity and explicit evidence reads
+
+**Status: implemented; client-wide acceptance remains partial.** Keep the single
+controller and native operational sidebar. Add attention aggregation, bounded
+favorites/recent items, scoped file search, an explicit delivery-evidence page,
+connection diagnostics, workspace view preferences and task-list keyboard paths.
+These are client views and read-only evidence tools; view restoration never
+submits a draft or launches a worker/job. Failure evidence expires independently
+and keeps source/revision identity. See [acceptance](productivity.md).

@@ -137,3 +137,17 @@ complete the other client platforms, real coordination/multiuser policy, selecte
 PR publication and task-specific database/Craft deployment. The
 [execution report](execution-report.md) lists concrete remaining scenarios and
 records why the entire roadmap is not yet complete.
+
+## Daily productivity increment — implemented on 2026-11-30
+
+- [x] Attention center with expiring, source/revision-bound failure observations.
+- [x] Bounded favorites/recent tasks, files and configured applications.
+- [x] Git-aware filename/path search with editor/VS Code opening.
+- [x] Task delivery summary with explicit partial/unavailable evidence.
+- [x] Connection/observation diagnostics and read-only retry.
+- [x] Workspace-local view preferences and compact task cards.
+- [x] Task-list keyboard paths, navigation help and narrow-window refinements.
+
+See [productivity validation](productivity.md). These increments do not close
+the physical multi-client, accessibility, team ownership or production evidence
+items above.

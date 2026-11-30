@@ -1,5 +1,5 @@
 import { View, div, svg, image } from "gpui-kit";
-import { h_flex, v_flex, Input, InputState, Editor, EditorState } from "gpui-base";
+import { h_flex, v_flex, Input, InputState, Editor, EditorState, ScrollHandle } from "gpui-base";
 import { props, theme, run, shared, setShared, nextCommand, checking, spaces, focused, machines, openOverlay, exec, appHome, layout, window } from "herdr";
 import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity, reviewBaseline, catchupChanges, consolidatedHomes, artifactTaskFor, attentionItems, rememberEntry, connectionHealth } from "./model.js";
 import { firstmateAction } from "./operations.js";
@@ -27,7 +27,9 @@ export default class SmartMateBoard extends View {
   }
 
   init(_props,cx) {
+    this.handle=cx.focus_handle();this.listScroll=ScrollHandle.new();
     this.search=InputState.new({placeholder:"Search title, ID, branch or project"});
+    this.search.on("submit",(_event,cx)=>{this.selected=null;this.mode="tasks";this.cursor=0;this.handle.focus();cx.notify();});
     this.search.on("change",(_event,cx)=>cx.notify());
     this.requestEditor=EditorState.new({language:"md",value:""});
     this.requestEditor.on("change",(_event,cx)=>{this.saveInboxDraft();cx.notify();});
@@ -40,6 +42,11 @@ export default class SmartMateBoard extends View {
     run("smart-mate-context.refresh");
     cx.spawn(async taskCx=>{for(;;){
       const command=await nextCommand();
+      if(["attention","saved","diagnostics","preferences","help","focus","search"].includes(command))setShared("smartmate.taskView","tasks");
+      if(command==="focus")this.handle.focus();
+      if(command==="search"){this.selected=null;this.mode="tasks";this.search.focus();}
+      if(command==="preferences"){this.mode="preferences";this.selected=null;}
+      if(command==="help"){this.mode="help";this.selected=null;}
       if(command==="refresh")run("smart-mate-context.refresh");
       if(taskGroups.some(([id])=>id===command)){this.filter=command;this.selected=null;}
       if(command==="back"){this.selected=null;this.mode="tasks";}
@@ -83,7 +90,11 @@ export default class SmartMateBoard extends View {
         if(row&&command==="previews"){const profile=this.configuredPreviews(row)[0];if(profile)await this.checkPreview(row,profile,taskCx);}
       }
       if(command==="inbox"){this.mode="inbox";this.selected=null;this.loadInbox(taskCx);}
-      if(command==="inspect"){
+      if(command==="delivery"||command==="delivery-refresh"){
+        const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===this.selected);
+        if(row){this.mode="delivery";if(command==="delivery-refresh")await this.refreshDelivery(row,taskCx);}
+      }
+      if(command==="inspect"){this.mode="tasks";
         const board=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source());
         this.selected=board.rows.find(row=>row.group===this.filter)?.id??null;
       }
@@ -91,10 +102,36 @@ export default class SmartMateBoard extends View {
     }});
   }
 
+  isPinned(row,profile=null){
+    const scope=JSON.stringify([this.source()?.machine,this.source()?.home,this.source()?.session]),id=profile?JSON.stringify([row.id,profile.id,profile.url]):row.id;
+    return Boolean((shared("smartmate.savedEntries")??[]).find(item=>item.kind===(profile?"application":"task")&&item.scope===scope&&item.id===id)?.pinned);
+  }
   remember(row,kind="task",profile=null,pin=false){
     const scope=JSON.stringify([this.source()?.machine,this.source()?.home,this.source()?.session]);
     const entry={kind,scope,id:profile?JSON.stringify([row.id,profile.id,profile.url]):row.id,task:row.id,label:profile?.label??row.title,profile:profile?.id,url:profile?.url};
     setShared("smartmate.savedEntries",rememberEntry(shared("smartmate.savedEntries")??[],entry,pin));
+  }
+  keyDown(event,cx){
+    if(event.keystroke==="cmd-f"&&this.mode==="tasks"&&!this.selected){this.search.focus();cx.stop_propagation();return;}
+    // Only the list's own focus consumes navigation. Never intercept editor/input keys.
+    if(!this.handle?.is_focused())return;
+    const rows=this.listRows??[];
+    if(event.key==="escape"){
+      if(this.selected){this.selected=null;this.mode="tasks";}
+      else if(this.mode!=="tasks")this.mode="tasks";
+      else{run("pane.go",{direction:"left"});}
+    }else if(!this.selected&&this.mode==="tasks"&&["up","down"].includes(event.key)){
+      this.cursor=Math.max(0,Math.min(rows.length-1,(this.cursor??0)+(event.key==="down"?1:-1)));this.listScroll?.scroll_to_item(this.cursor);
+    }else if(!this.selected&&this.mode==="tasks"&&event.key==="enter"&&rows[this.cursor??0]){
+      this.selected=rows[this.cursor??0].id;
+    }else return;
+    cx.stop_propagation();cx.notify();
+  }
+  keyboardHelp(t){
+    return v_flex().px(12).pb(12).gap(9).flex_1().min_h(0).overflow_y_scrollbar()
+      .child(this.button("help-back","← Back to tasks",(_e,cx)=>{this.mode="tasks";cx.notify();},t))
+      .child(div().text_size(14).font_semibold().child("Keyboard and navigation"))
+      .children(["Use native pane navigation to focus Tasks, or the SmartMate: Focus Tasks list command.","With the task list focused: Up / Down selects a row, Enter opens it, Escape returns or leaves the panel.","Ctrl+F (Command+F on macOS) focuses task search from the task list. Enter in search returns focus to results.","Command palette entries open Attention center, Favorites / Recent, Connection diagnostics and View preferences while the board is shown.","Typing, arrow keys and Escape inside answer/draft editors retain their editor behavior. No keyboard shortcut sends an answer or starts a job.","On narrow windows toolbar actions scroll horizontally, labels collapse to icons with tooltips, and the sidebar can collapse. All workflow pages scroll vertically."].map(text=>div().text_size(11).whitespace_normal().child(text)));
   }
   preferenceKeyFor(config){return JSON.stringify([focused()?.space,config?.machine,config?.home,config?.session]);}
   saveBoardPreferences(config,project){
@@ -140,13 +177,13 @@ export default class SmartMateBoard extends View {
       .when(!entries.length,el=>el.child(div().text_size(12).text_color(t.muted).child("Open a task or application to add a recent item.")));
   }
   observeTask(row,patch){
-    const source=this.source(),all=shared("smartmate.taskObservations")??{},key=sourceIdentity(source);
+    const source=this.source(),all=shared("smartmate.taskObservations")??{},key=JSON.stringify([sourceIdentity(source),source?.session]);
     const previous=all[key]?.[row.id];
     const compatible=previous?.generation===row.generation&&previous?.worktree===row.worktree;
-    setShared("smartmate.taskObservations",{...all,[key]:{...(all[key]??{}),[row.id]:{...(compatible?previous:{}),...patch,...(Object.hasOwn(patch,"validationFailed")?{validationAt:Date.now()}:{}),...(Object.hasOwn(patch,"failedJobs")?{jobsAt:Date.now()}:{}),generation:row.generation,worktree:row.worktree,at:Date.now()}}});
+    setShared("smartmate.taskObservations",{...all,[key]:{...(all[key]??{}),[row.id]:{...(compatible?previous:{}),...patch,...(Object.hasOwn(patch,"validationFailed")?{validationAt:Date.now(),validationPr:JSON.stringify([row.pr,row.prHead])}:{}),...(Object.hasOwn(patch,"failedJobs")?{jobsAt:Date.now()}:{}),generation:row.generation,worktree:row.worktree,at:Date.now()}}});
   }
   attentionView(board,config,fresh,t){
-    const items=attentionItems(board.rows,(shared("smartmate.taskObservations")??{})[sourceIdentity(config)]);
+    const items=attentionItems(board.rows,(shared("smartmate.taskObservations")??{})[JSON.stringify([sourceIdentity(config),config?.session])]);
     return v_flex().px(12).pb(12).gap(8).flex_1().min_h(0).overflow_y_scrollbar()
       .child(this.button("attention-back","← Back to tasks",(_e,cx)=>{this.mode="tasks";cx.notify();},t))
       .child(div().text_size(14).font_semibold().child("Attention center"))
@@ -463,7 +500,7 @@ export default class SmartMateBoard extends View {
           .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(entry.url))
           .child(h_flex().gap(5).flex_wrap()
             .child(this.button("preview-check-"+index,checking?"Checking…":"Check preview",(_e,cx)=>cx.spawn(taskCx=>this.checkPreview(row,entry,taskCx)),t).disabled(this.actionBusy))
-            .child(this.button("preview-pin-"+index,"Pin application",(_e,cx)=>{this.remember(row,"application",entry,true);cx.notify();},t))
+            .child(this.button("preview-pin-"+index,this.isPinned(row,entry)?"Unpin application":"Pin application",(_e,cx)=>{this.remember(row,"application",entry,true);cx.notify();},t))
             .child(this.button("preview-open-"+index,checking&&state.opening?"Checking & opening…":"Open application",(_e,cx)=>cx.spawn(taskCx=>this.openPreview(row,entry,taskCx)),t,ready).disabled(this.actionBusy)))
           .child(div().id("preview-status-"+index).text_size(11).text_color(state?.phase==="error"?t.blocked:ready?t.accent:t.muted).whitespace_normal().child(status));
       }));
@@ -558,11 +595,12 @@ export default class SmartMateBoard extends View {
         return el.child(image(preview.path).w(preview.width*scale).h(preview.height*scale));
       });
   }
+  deliveryKey(row,source){return JSON.stringify([this.resourceKey(row,source),this.reviewKey(row,source),source?.session]);}
   async refreshDelivery(row,cx){
     if(this.actionBusy)return;
-    const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;
+    const source=this.source(),key=this.deliveryKey(row,source);this.actionBusy=true;
     const result={key,errors:{},at:Date.now()};this.deliveryMessage="Reading Git, PR, validation, resources and jobs…";cx.notify();
-    const current=()=>sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id&&taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.some(item=>this.resourceKey(item,this.source())===key);
+    const current=()=>sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id&&taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.some(item=>this.deliveryKey(item,this.source())===key);
     try{
       for(const [section,request] of [["git",{action:"delivery_git",root:row.worktree}], ["review",{action:"review_evidence",url:row.pr??null,recorded_head:row.prHead??null}], ["resources",{action:"resources",root:row.worktree}], ["jobs",{action:"runbook_list"}]]){
         if(!current())throw new Error("Task changed. Reopen the delivery summary.");
@@ -570,12 +608,12 @@ export default class SmartMateBoard extends View {
         catch(error){result.errors[section]=error.message;}
       }
       if(!current())throw new Error("Task changed during delivery read.");
-      result.at=Date.now();this.delivery=result;this.deliveryMessage="Delivery evidence refreshed. Completion is not inferred.";
-      this.observeTask(row,{validationFailed:Boolean(result.review?.pr?.counts?.failed||["failed","failure","error"].includes(result.review?.validation?.state)),failedJobs:(result.jobs??[]).filter(job=>job.root===row.worktree&&job.state.stage==="failed").map(job=>job.id)});
+      this.delivery=result;this.deliveryMessage="Delivery evidence refreshed. Completion is not inferred.";
+      this.observeTask(row,{...(result.review?{validationFailed:Boolean(result.review.pr?.counts?.failed||["failed","failure","error"].includes(result.review.validation?.state))}:{}),...(Array.isArray(result.jobs)?{failedJobs:result.jobs.filter(job=>job.root===row.worktree&&job.state.stage==="failed").map(job=>job.id)}:{})});
     }catch(error){this.deliveryMessage=error.message;}finally{this.actionBusy=false;cx.notify();}
   }
   deliveryView(row,config,t){
-    const result=this.delivery?.key===this.resourceKey(row,config)?this.delivery:null;
+    const result=this.delivery?.key===this.deliveryKey(row,config)?this.delivery:null;
     const stale=!result||Date.now()-result.at>=90000,git=result?.git,pr=result?.review?.pr;
     const field=(label,value)=>v_flex().gap(3).flex_none().child(div().text_size(10).text_color(t.muted).child(label)).child(div().text_size(11).whitespace_normal().child(value));
     return v_flex().px(12).pb(12).gap(9).flex_1().min_h(0).overflow_y_scrollbar()
@@ -660,7 +698,7 @@ export default class SmartMateBoard extends View {
       .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(row.id))
       .child(h_flex().gap(6).flex_wrap().children([
         this.worker(row,config,t),
-        this.button("task-pin","Pin / unpin task",(_e,cx)=>{this.remember(row,"task",null,true);cx.notify();},t),
+        this.button("task-pin",this.isPinned(row)?"Unpin task":"Pin task",(_e,cx)=>{this.remember(row,"task",null,true);cx.notify();},t),
         this.button("smartmate-copy-task","Copy task ID",(_event,cx)=>cx.write_to_clipboard(row.id),t),
       ]).when(Boolean(safePrUrl(row.pr)),el=>el.child(this.button("smartmate-task-pr","Open PR",(_event,cx)=>cx.open_url(safePrUrl(row.pr)),t))))
       .child(this.button("task-delivery","Delivery summary",(_e,cx)=>{this.mode="delivery";this.deliveryMessage="";cx.notify();},t))
@@ -726,8 +764,9 @@ export default class SmartMateBoard extends View {
     const matching=filterTasks(board.rows,this.search.value(),project);
     const changes=catchupChanges(board,(shared("smartmate.reviewBaselines")??{})[sourceIdentity(config)]);
     const visible=matching.filter(row=>row.group===this.filter);
+    this.listRows=visible;this.cursor=Math.max(0,Math.min(this.cursor??0,visible.length-1));
     const statusColor=row=>row.group==="attention"?t.blocked:row.group==="completed"?t.done:row.group==="in_progress"?t.working:t.muted;
-    return v_flex().size_full().min_h(0).bg(t.surface).text_color(t.foreground)
+    return v_flex().track_focus(this.handle).on_key_down((event,cx)=>this.keyDown(event,cx)).size_full().min_h(0).min_w(0).bg(t.surface).text_color(t.foreground)
       .child(h_flex().h(40).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().text_size(13).font_semibold().child("Tasks"))
         .child(div().flex_1())
@@ -747,12 +786,10 @@ export default class SmartMateBoard extends View {
         .child(this.button("smartmate-catchup",`Since last review (${changes.length})`,(_e,cx)=>{this.mode="catchup";cx.notify();},t))))
       .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
         .child(this.button("smartmate-all-homes","All homes / secondmates",(_e,cx)=>{this.mode="homes";cx.notify();},t))))
-      .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
-        .child(this.button("view-preferences","View preferences",(_e,cx)=>{this.mode="preferences";cx.notify();},t))
-        .child(this.button("connection-diagnostics","Connection",(_e,cx)=>{this.mode="diagnostics";cx.notify();},t))
-        .child(this.button("saved-items","Favorites / Recent",(_e,cx)=>{this.mode="saved";cx.notify();},t))
+      .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7).gap(5).flex_wrap().flex_none()
         .child(this.button("attention-center","Attention center",(_e,cx)=>{this.mode="attention";cx.notify();},t))
-        .child(this.button("history-lookup","History lookup",(_e,cx)=>{this.mode="history";this.historyResult=null;cx.notify();},t))))
+        .child(this.button("saved-items","Favorites / Recent",(_e,cx)=>{this.mode="saved";cx.notify();},t))
+        .child(this.button("more-tools","More…",(_e,cx)=>{this.mode="more";cx.notify();},t))))
       .when(Boolean(config)&&(!fresh||reading),el=>el.child(div().mx(12).mb(8).p(8).rounded(4).bg(t.chrome)
         .text_size(10.5).text_color(t.muted).whitespace_normal()
         .child(reading?"Refreshing official backlog… Last observation remains visible."
@@ -773,15 +810,19 @@ export default class SmartMateBoard extends View {
       .when(this.mode==="inbox",el=>el.child(this.inboxView(t)))
       .when(this.mode==="catchup",el=>el.child(this.catchupView(board,config,fresh,t)))
       .when(this.mode==="homes",el=>el.child(this.homesView(t)))
+      .when(this.mode==="more",el=>el.child(v_flex().px(12).pb(12).gap(8).flex_1().min_h(0).overflow_y_scrollbar()
+        .child(this.button("more-back","← Back to tasks",(_e,cx)=>{this.mode="tasks";cx.notify();},t))
+        .children([["history","History lookup"],["diagnostics","Connection diagnostics"],["preferences","View preferences"],["help","Keyboard help"]].map(([mode,label])=>this.button("more-"+mode,label,(_e,cx)=>{this.mode=mode;cx.notify();},t)))))
+      .when(this.mode==="help",el=>el.child(this.keyboardHelp(t)))
       .when(this.mode==="preferences",el=>el.child(this.preferencesView(t)))
       .when(this.mode==="diagnostics",el=>el.child(this.diagnosticsView(config,t)))
       .when(this.mode==="saved",el=>el.child(this.savedView(board,t)))
       .when(this.mode==="attention",el=>el.child(this.attentionView(board,config,fresh,t)))
       .when(this.mode==="history",el=>el.child(this.historyView(t)))
-      .when(!selected&&this.mode==="tasks",el=>el.child(v_flex().id("smartmate-task-list").px(12).pb(10).gap(6).flex_1().min_h(0).overflow_y_scrollbar()
-        .children(visible.map(row=>v_flex().id("task-"+row.id).p(compact?6:10).gap(compact?3:6).flex_none().rounded(5).border_1().border_color(t.border).bg(t.chrome)
+      .when(!selected&&this.mode==="tasks",el=>el.child(v_flex().id("smartmate-task-list").track_scroll(this.listScroll).px(12).pb(10).gap(6).flex_1().min_h(0).overflow_y_scrollbar()
+        .children(visible.map((row,index)=>v_flex().id("task-"+row.id).p(compact?6:10).gap(compact?3:6).flex_none().rounded(5).border_1().border_color(this.handle?.is_focused()&&index===this.cursor?t.accent:t.border).bg(this.handle?.is_focused()&&index===this.cursor?t.selected:t.chrome)
           .hover(item=>item.bg(t.hover)).cursor_pointer().accessibility_label("Task details: "+row.title)
-          .on_click((_event,cx)=>{this.selected=row.id;cx.notify();})
+          .on_click((_event,cx)=>{this.selected=row.id;this.cursor=index;this.handle.focus();cx.notify();})
           .child(div().text_size(12).font_semibold().whitespace_normal().child(row.title))
           .child(h_flex().gap(6).items_center().child(div().size(5).rounded(3).bg(statusColor(row)))
             .child(div().flex_1().min_w(0).truncate().text_size(10).text_color(t.muted)

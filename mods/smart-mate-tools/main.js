@@ -229,6 +229,7 @@ export default class SmartMateTools extends View {
     const titles={edit:"Editor",review:"Review",data:"Data",artifacts:"Artifacts"};
     let target,error;
     try{target=this.target();}catch(e){error=e.message;}
+    const fileEntries=target?(shared("smartmate.savedEntries")??[]).filter(item=>item.kind==="file"&&item.scope===JSON.stringify([target.machine,target.folder,target.home??null,target.taskId??null])):[];
     const dirty=Boolean(this.loaded&&this.code&&this.code.value()!==this.loaded.text);
     const editable=Boolean(target&&this.loaded&&sameTarget(target,this.loaded.target));
     const button=(id,label,action,primary=false,disabled=false)=>h_flex().id(id).h(28).px(9).gap(5).items_center().justify_center().self_start().flex_none().rounded(4)
@@ -267,10 +268,10 @@ export default class SmartMateTools extends View {
         .child(button("find-files","Find files…",async cx=>{this.finding=true;this.findQuery.focus();cx.notify();}))
         .child(div().text_size(10).text_color(t.muted).child("PATH IN WORKTREE"))
         .child(field(this.path))
-        .when(Boolean(target),el=>el.child(v_flex().gap(4).max_h(130).overflow_y_scrollbar()
-          .children((shared("smartmate.savedEntries")??[]).filter(item=>item.kind==="file"&&item.scope===JSON.stringify([target.machine,target.folder,target.home??null,target.taskId??null])).map((item,index)=>
+        .when(fileEntries.length>0,el=>el.child(v_flex().gap(4).flex_none().max_h(130).overflow_y_scrollbar()
+          .children(fileEntries.map((item,index)=>
             button("file-recent-"+index,(item.pinned?"★ ":"")+item.label,async cx=>{this.path.set_value(item.id);await this.file("read",cx);}).truncate()))))
-        .child(h_flex().gap(6).items_center()
+        .child(h_flex().gap(6).flex_wrap().items_center()
           .child(button("smartmate-load","Open",cx=>this.file("read",cx),true))
           .when(Boolean(this.loaded),el=>el.child(button("smartmate-save","Save",cx=>this.file("save",cx),false,!dirty||!editable)))
           .child(div().flex_1())
@@ -339,5 +340,5 @@ export default class SmartMateTools extends View {
       .child(div().h(24).px(12).flex_none().border_t(1).border_color(t.border).text_size(10).text_color(t.muted).truncate()
         .tooltip(this.message||"").child(this.busy?"Working…":this.message||""));
   }
-  close(){this.persistDraft();this.code?.release();this.path.release();this.line.release();this.note.release();}
+  close(){this.persistDraft();this.code?.release();this.path.release();this.line.release();this.note.release();this.findQuery.release();}
 }

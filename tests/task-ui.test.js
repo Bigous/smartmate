@@ -109,9 +109,15 @@ test("attention center expires failures and opens the exact task without sending
  let page=f.view.attentionView({rows:f.rows},f.source,true,f.theme);
  assert.match(text(page),/failed runbook/);f.find(page,'attention-item-0').props.on_click({},f.cx);
  assert.equal(f.view.selected,'a');assert.equal(f.calls.length,0);
- const observations=f.shared['smartmate.taskObservations'][model.sourceIdentity(f.source)];
+ const observations=f.shared['smartmate.taskObservations'][JSON.stringify([model.sourceIdentity(f.source),f.source.session])];
  assert.equal(model.attentionItems(f.rows,observations,Date.now()+91000).some(row=>row.id==='a'),false);
  assert.equal(model.attentionItems([{...f.rows[0],generation:'new'}],observations).length,0);
+ f.view.observeTask(f.rows[0],{validationFailed:true});
+ const record=f.shared['smartmate.taskObservations'][JSON.stringify([model.sourceIdentity(f.source),f.source.session])].a;
+ record.validationAt=Date.now()-91000;f.view.observeTask(f.rows[0],{failedJobs:['job-2']});
+ let reasons=model.attentionItems(f.rows,f.shared['smartmate.taskObservations'][JSON.stringify([model.sourceIdentity(f.source),f.source.session])])[0].reasons;
+ assert.equal(reasons.some(reason=>reason.includes('PR checks')),false);
+ record.validationAt=Date.now();assert.equal(model.attentionItems([{...f.rows[0],pr:'https://github.com/fixture/demo/pull/2'}],{a:record})[0]?.reasons.some(reason=>reason.includes('PR checks'))??false,false);
 });
 
 
@@ -180,4 +186,13 @@ test("workspace preferences restore bounded widths and never launch task actions
  assert.notEqual(key,f.view.preferenceKeyFor({...f.source,session:'other'}));
  assert.equal(f.calls.some(call=>call.action),false);
  const page=f.view.preferencesView(f.theme);f.find(page,'density-toggle').props.on_click({},f.cx);assert.equal(f.shared['smartmate.compactViews'].s,true);
+});
+
+
+test("task keyboard navigation preserves editor keys and never submits a decision",()=>{
+ const f=fixture();let focused=true,stopped=0;f.view.handle={is_focused:()=>focused,focus:()=>focused=true};f.view.listRows=f.rows;f.view.selected=null;
+ f.cx.stop_propagation=()=>stopped++;
+ f.view.keyDown({key:'down'},f.cx);f.view.keyDown({key:'enter'},f.cx);assert.equal(f.view.selected,'b');
+ f.view.mode='decision';focused=false;f.view.keyDown({key:'escape'},f.cx);assert.equal(f.view.mode,'decision');
+ focused=true;f.view.keyDown({key:'escape'},f.cx);assert.equal(f.view.selected,null);assert.equal(f.view.mode,'tasks');assert.equal(f.calls.length,0);assert.equal(stopped,3);
 });

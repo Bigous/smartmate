@@ -119,3 +119,14 @@ Keep private evidence outside public Git. When updating this repository's status
 - SQL without an error: an accepted command, without sufficient proof of the intended effect or correct target.
 
 Choose checks proportional to the increment. Repeat testing when a change, failure, or relevant uncertainty justifies it; do not restart an entire test battery without a reason.
+
+## Daily productivity scenarios
+
+Validate failure expiry independently for checks/jobs, exact favorite mapping
+revalidation, Git ignore/symlink confinement, dirty-draft preservation and late
+search/delivery results after a source/worker change. Exercise partial GitHub
+failure without hiding successful Git sections, disconnected vs stale sources,
+width clamping and workspace restoration without worker selection. Task-list
+arrows/Enter/Escape must not consume editor keys or send a decision. Inspect
+small native frames with restored widths and sidebar auto-collapse. Current
+evidence and unverified physical/platform cases are in [productivity](productivity.md).

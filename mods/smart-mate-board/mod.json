@@ -1,1 +1,38 @@
-{ "place": "none" }
+{
+  "place": "none",
+  "focusable": true,
+  "palette": [
+    {
+      "title": "SmartMate: Focus Tasks list",
+      "command": "smart-mate-board.focus"
+    },
+    {
+      "title": "SmartMate: Search Tasks",
+      "command": "smart-mate-board.search"
+    },
+    {
+      "title": "SmartMate: Attention center",
+      "command": "smart-mate-board.attention"
+    },
+    {
+      "title": "SmartMate: Favorites / Recent",
+      "command": "smart-mate-board.saved"
+    },
+    {
+      "title": "SmartMate: Connection diagnostics",
+      "command": "smart-mate-board.diagnostics"
+    },
+    {
+      "title": "SmartMate: View preferences",
+      "command": "smart-mate-board.preferences"
+    },
+    {
+      "title": "SmartMate: Keyboard help",
+      "command": "smart-mate-board.help"
+    },
+    {
+      "title": "SmartMate: Delivery summary for inspected task",
+      "command": "smart-mate-board.delivery"
+    }
+  ]
+}

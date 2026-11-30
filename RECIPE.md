@@ -91,6 +91,15 @@ Firstmate coordinator and is not evidence that every integration was exercised.
   does not replace user keybindings. Native menu arrows/Enter/Escape retain
   their normal roles. Custom title controls stop drag propagation.
 
+The board also offers Attention center and Favorites / Recent. More contains
+connection diagnostics, view preferences, historical lookup and keyboard help.
+Use native pane focus or the board's palette commands for task-list navigation.
+Editor > Find files searches bounded Git inventory and revalidates a selected
+result before reading it or requesting VS Code. Task > Delivery summary reads
+Git, PR/checks, validation, attachments and job evidence explicitly; partial
+failures remain visible. View restoration is client-local and never submits a
+draft or selects a terminal automatically. See [productivity details](docs/productivity.md).
+
 ## Built from
 
 Use the real files as one reference build. Rebuild owned module copies with
@@ -122,7 +131,7 @@ Node 18+ (`npm run build`); this repository has no npm dependencies.
 - Canonical inputs are `src/context.js`, `src/tasks.js`, `src/launch-code.mjs`,
   `src/sprites.js`, `src/firstmate_snapshot.py`, `src/firstmate_fleet.py`,
   `src/firstmate_actions.py`, `src/firstmate_history.py`, `src/firstmate_resources.py`,
-  `src/firstmate_runbooks.py` and `src/firstmate_previews.py`. Build creates
+  `src/firstmate_runbooks.py`, `src/firstmate_delivery.py` and `src/firstmate_previews.py`. Build creates
   self-contained module-local copies; Herdr refuses sibling-module imports.
 - Native data uses `spaces`, `panes`, `terminals`, `machines`, `focused`, theme,
   window and shared state. Actions use supported `run`, overlays, `nextCommand`,

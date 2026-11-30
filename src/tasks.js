@@ -186,7 +186,7 @@ export function attentionItems(rows, observations={}, now=Date.now()) {
     const reasons=[];
     if(row.group==='attention')reasons.push(row.holdKind==='captain'?'Answer requested':row.blockers?.length?'Blocked dependencies':'Task needs attention');
     if(row.status==='failed')reasons.push('Worker reported failure');
-    if(current&&now-(observed.validationAt??observed.at)<90000&&observed.validationFailed)reasons.push('Validation or PR checks failed');
+    if(current&&observed.validationPr===JSON.stringify([row.pr,row.prHead])&&now-(observed.validationAt??observed.at)<90000&&observed.validationFailed)reasons.push('Validation or PR checks failed');
     if(current&&now-(observed.jobsAt??observed.at)<90000&&observed.failedJobs?.length)reasons.push(observed.failedJobs.length+' failed runbook job(s)');
     return reasons.length?[{...row,reasons}]:[];
   });

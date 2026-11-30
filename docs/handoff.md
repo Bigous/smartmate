@@ -20,6 +20,21 @@ tenant or test-PR publication destination was selected; do not infer those targe
 
 ## Current implementation
 
+The user requested all six recommended productivity features plus the keyboard/
+small-window increment, with one tested commit per improvement. They are now
+implemented and installed in the daily app: attention center, favorites/recent,
+Git-aware file search, delivery summary, connection diagnostics, workspace view
+preferences and task-list keyboard navigation. See docs/productivity.md for entry
+points, exact scope and acceptance. Forty-two Windows Node tests, four new
+Debian WSL search/delivery tests, eight resource/runbook/preview regression tests
+and two gallery guards passed. All eight owned modules passed native checks.
+The daily app reported no module errors; original settings/keys/main layout and
+checked shipped modules retained their hashes. The live workspace/tab/pane
+changed between before/after samples, so selection preservation was not claimed
+and the current selection was not overridden. No production worker was restarted
+or messaged. Owned fictional gallery terminals were stopped after validation.
+
+
 Gallery preparation now includes a source-based root RECIPE.md, a 2304x1296
 native preview.png using only fictional data, and reproducible owned fixture
 helpers. See docs/gallery.md. The screenshot was visually inspected; it is not
@@ -261,3 +276,5 @@ Delivery summary: new task-guarded read-only Git adapter and explicit multi-sect
 Connection diagnostics: footer status opens a dedicated Tasks page. Reachability, identity/fleet errors and staleness are separate; timestamps remain source-scoped. State transitions and retry dispatch tested.
 
 View preferences: bounded panel/sidebar controls, compact task cards and workspace-local panel restoration; source/session-specific task selection/search/project filters. Width clamping, persistence scoping and nonmutating restoration tested.
+
+Keyboard/small-window increment: focusable task list with native focus handle, retained scroll handle, arrow/Enter/Escape navigation and palette entries; draft editor keys are not intercepted. Narrow toolbar scrolls and editor actions wrap. Callback tests cover editor focus and no accidental decision submission; physical client acceptance remains separate.
