@@ -529,6 +529,44 @@ export default class SmartMateBoard extends View {
         return el.child(image(preview.path).w(preview.width*scale).h(preview.height*scale));
       });
   }
+  async refreshDelivery(row,cx){
+    if(this.actionBusy)return;
+    const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;
+    const result={key,errors:{},at:Date.now()};this.deliveryMessage="Reading Git, PR, validation, resources and jobs…";cx.notify();
+    const current=()=>sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id&&taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.some(item=>this.resourceKey(item,this.source())===key);
+    try{
+      for(const [section,request] of [["git",{action:"delivery_git",root:row.worktree}], ["review",{action:"review_evidence",url:row.pr??null,recorded_head:row.prHead??null}], ["resources",{action:"resources",root:row.worktree}], ["jobs",{action:"runbook_list"}]]){
+        if(!current())throw new Error("Task changed. Reopen the delivery summary.");
+        try{const value=await firstmateAction(source,{...request,task:row.id,generation:row.generation},()=>this.source());result[section]=value[section];}
+        catch(error){result.errors[section]=error.message;}
+      }
+      if(!current())throw new Error("Task changed during delivery read.");
+      result.at=Date.now();this.delivery=result;this.deliveryMessage="Delivery evidence refreshed. Completion is not inferred.";
+      this.observeTask(row,{validationFailed:Boolean(result.review?.pr?.counts?.failed||["failed","failure","error"].includes(result.review?.validation?.state)),failedJobs:(result.jobs??[]).filter(job=>job.root===row.worktree&&job.state.stage==="failed").map(job=>job.id)});
+    }catch(error){this.deliveryMessage=error.message;}finally{this.actionBusy=false;cx.notify();}
+  }
+  deliveryView(row,config,t){
+    const result=this.delivery?.key===this.resourceKey(row,config)?this.delivery:null;
+    const stale=!result||Date.now()-result.at>=90000,git=result?.git,pr=result?.review?.pr;
+    const field=(label,value)=>v_flex().gap(3).flex_none().child(div().text_size(10).text_color(t.muted).child(label)).child(div().text_size(11).whitespace_normal().child(value));
+    return v_flex().px(12).pb(12).gap(9).flex_1().min_h(0).overflow_y_scrollbar()
+      .child(this.button("delivery-back","← Back to task",(_e,cx)=>{this.mode="tasks";cx.notify();},t))
+      .child(div().text_size(14).font_semibold().whitespace_normal().child("Delivery summary · "+row.title))
+      .child(this.button("delivery-refresh","Refresh delivery evidence",(_e,cx)=>cx.spawn(taskCx=>this.refreshDelivery(row,taskCx)),t).disabled(this.actionBusy))
+      .child(div().text_size(11).text_color(t.muted).whitespace_normal().child(this.deliveryMessage??"Read the current evidence explicitly. No run, publication or merge is triggered."))
+      .child(field("OBSERVATION",result?(stale?"Stale · ":"Recent · ")+new Date(result.at).toISOString():"Not read yet"))
+      .child(field("GIT",git?git.branch+" · "+git.head+" · "+git.changed+" changed path(s)":"Unknown / unavailable"))
+      .when(Boolean(git),el=>el.child(field("WORKTREE CHANGES",git.paths.join("\n")||"No changed paths observed")))
+      .when(Boolean(git?.truncated),el=>el.child(field("LIMIT","Only the first 80 changed paths are shown.")))
+      .child(field("PR / REVISION",pr?pr.state+" · "+pr.title+" · "+(pr.revision_matches===true&&git?.head===pr.head?"PR, recorded task and observed worktree revisions match":"Revision match is not confirmed"):(row.pr?"Recorded link only · "+row.pr:"No PR recorded")))
+      .child(field("CHECKS",pr?.checks?.length?pr.counts.passed+" passed · "+pr.counts.failed+" failed · "+pr.counts.pending+" pending · "+pr.counts.unknown+" unknown":"Unknown; no check verdict returned"))
+      .child(field("VALIDATION",result?.review?.validation?.source==="run-step"?(result.review.validation.state??"unknown")+" · "+(result.review.validation.detail??""):"No current pipeline verdict"))
+      .child(field("REPORTS / ARTIFACTS",result?.resources?result.resources.items.map(item=>item.name+" · "+item.kind).join("\n")||"No verified attachments":"Not read / unavailable"))
+      .when(Boolean(result?.resources?.warnings?.length),el=>el.child(field("ATTACHMENT WARNINGS",result.resources.warnings.join("\n"))))
+      .child(field("RUNBOOK JOBS",result?.jobs?result.jobs.filter(job=>job.root===row.worktree).map(job=>job.label+" · "+job.state.stage+" · exit "+(job.state.exit_code??"unknown")).join("\n")||"No jobs recorded for this worktree":"Not read / unavailable"))
+      .children(Object.entries(result?.errors??{}).map(([name,error])=>field(name.toUpperCase()+" UNAVAILABLE",error)))
+      .child(div().text_size(10).text_color(t.muted).whitespace_normal().child("This summary is evidence, not a readiness verdict. Cached data expires after 90 seconds; a green check does not establish deployment or delivery."));
+  }
   async refreshReview(row,cx){
     if(this.actionBusy)return;
     const source=this.source();if(!source)return;
@@ -596,6 +634,7 @@ export default class SmartMateBoard extends View {
         this.button("task-pin","Pin / unpin task",(_e,cx)=>{this.remember(row,"task",null,true);cx.notify();},t),
         this.button("smartmate-copy-task","Copy task ID",(_event,cx)=>cx.write_to_clipboard(row.id),t),
       ]).when(Boolean(safePrUrl(row.pr)),el=>el.child(this.button("smartmate-task-pr","Open PR",(_event,cx)=>cx.open_url(safePrUrl(row.pr)),t))))
+      .child(this.button("task-delivery","Delivery summary",(_e,cx)=>{this.mode="delivery";this.deliveryMessage="";cx.notify();},t))
       .child(this.button("task-history","History",(_e,cx)=>{this.mode="history";this.selected=null;cx.spawn(taskCx=>this.loadHistory(row,taskCx));cx.notify();},t))
       .when(Boolean(row.reason),el=>el.child(div().text_size(11).text_color(t.blocked).whitespace_normal().child(row.reason)))
       .child(section("CURRENT OBSERVATION",v_flex().gap(7)
@@ -690,7 +729,8 @@ export default class SmartMateBoard extends View {
           this.button("smartmate-tasks-"+id,`${label} (${matching.filter(row=>row.group===id).length})`,(_event,cx)=>{
             this.filter=id;this.selected=null;cx.notify();
           },t,this.filter===id).flex_1().min_w(0)))))))
-      .when(Boolean(selected)&&this.mode!=="decision",el=>el.child(this.detail(selected,board,config,t)))
+      .when(Boolean(selected)&&!["decision","delivery"].includes(this.mode),el=>el.child(this.detail(selected,board,config,t)))
+      .when(Boolean(selected)&&this.mode==="delivery",el=>el.child(this.deliveryView(selected,config,t)))
       .when(Boolean(selected)&&this.mode==="decision",el=>el.child(this.decisionPage(selected,config,t)))
       .when(this.mode==="inbox",el=>el.child(this.inboxView(t)))
       .when(this.mode==="catchup",el=>el.child(this.catchupView(board,config,fresh,t)))

@@ -103,3 +103,5 @@ The layout, owned modules, [RECIPE.md](RECIPE.md) and native [preview.png](previ
 - Favorites / Recent keeps pinned tasks and configured applications per machine/home/session. Editor keeps file favorites/recent paths per worktree/task. Lists are client-persistent and bounded; opening revalidates current targets, and application mappings still require preview verification.
 
 - Editor > Find files searches Git-tracked and nonignored untracked paths in the current worktree, with accent-insensitive terms and up to 100 results. Open here preserves unsaved drafts; VS Code uses the verified host/worktree. External symlinks and changed-worker results are refused.
+
+- Task > Delivery summary reads Git branch/revision/changed paths, PR/checks, validation, verified attachments and worktree job results in one view. Each unavailable section stays explicit, revision mismatches remain visible, and observations become stale after 90 seconds. Refresh is read-only and never declares a task delivered.

@@ -2,7 +2,7 @@ import { exec, appHome, readTextFile } from "herdr";
 
 export async function firstmateAction(source,request,currentSource){
   if(!source?.machine||!source.home)throw new Error("Select a configured Firstmate source");
-  const adapter=request.action==="preview_check"?"previews":request.action.startsWith("runbook_")?"runbooks":request.action==="history"?"history":["resources","resource_preview"].includes(request.action)?"resources":"actions";
+  const adapter=request.action==="delivery_git"?"delivery":request.action==="preview_check"?"previews":request.action.startsWith("runbook_")?"runbooks":request.action==="history"?"history":["resources","resource_preview"].includes(request.action)?"resources":"actions";
   const code=await readTextFile(`${appHome()}/mods/smart-mate-board/${adapter}.py`);
   if(!code)throw new Error("Firstmate action adapter unavailable");
   if(currentSource){const current=currentSource();if(current?.machine!==source.machine||current?.home!==source.home)throw new Error("Selected Firstmate source changed");}

@@ -140,3 +140,17 @@ test("file search refuses late worker results and preserves dirty drafts on resu
  await view.openMatch({target},'session.ts',false,f.cx);
  assert.equal(view.finding,true);assert.equal(view.code.value(),'unsaved draft');assert.match(view.message,/Save or discard/);
 });
+
+
+test("delivery summary keeps partial failures explicit and refuses late cross-task evidence",async()=>{
+ const f=fixture();f.context.firstmateAction=async(_source,request)=>{
+  if(request.action==='review_evidence')throw Error('GitHub unavailable');
+  if(request.action==='delivery_git')return {git:{branch:'demo',head:'abc',changed:1,paths:[' M demo.ts']}};
+  if(request.action==='resources')return {resources:{items:[],warnings:[]}};
+  return {jobs:[]};
+ };
+ await f.view.refreshDelivery(f.rows[0],f.cx);let page=f.view.deliveryView(f.rows[0],f.source,f.theme);
+ assert.match(text(page),/GitHub unavailable/);assert.match(text(page),/Unknown; no check verdict/);assert.match(text(page),/demo.ts/);
+ f.view.delivery=null;f.context.firstmateAction=async()=>{f.view.selected='b';return {jobs:[]};};
+ await f.view.refreshDelivery(f.rows[0],f.cx);assert.equal(f.view.delivery,null);assert.match(f.view.deliveryMessage,/changed/);
+});

@@ -255,3 +255,5 @@ Attention center: source/generation-bound task decisions and recently inspected 
 Favorites/recent: bounded client-persistent tasks/applications and Editor files, scoped to their source/worktree. Removed tasks and changed preview mappings are refused. Model and actual saved-view callbacks tested.
 
 File search: Editor Find files and command-palette entry, bounded Git inventory, ignored-file/symlink confinement tests on Debian WSL. Opening results rechecks the worker and retains existing dirty-draft refusal.
+
+Delivery summary: new task-guarded read-only Git adapter and explicit multi-section refresh. Partial failures, missing verdicts and late task changes tested; summary is not a release/readiness verdict.
