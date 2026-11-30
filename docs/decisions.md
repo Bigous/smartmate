@@ -108,7 +108,22 @@ Older homes retain metadata-only fallback. No inbox submission, hold answer,
 worker lifecycle change or cross-home aggregation is delivered by this increment.
 See [Firstmate integration](firstmate.md) for evidence and bounds.
 
-## Remaining inventory questions
+## D017 — Explicit workflow actions and revision-bound evidence
+
+**Status: user-authorized on 2026-11-30; implemented in six tested increments.**
+Add search/project filters, source-scoped attention badges, durable Inbox
+requests, reviewed catch-up baselines, formal captain-hold answers and on-demand
+PR/validation evidence. Each increment updates README and has its own local
+commit. Inbox IDs survive retries; decisions require current question/lifecycle
+previews, an explicit close/release choice and the user's exact words. Unknown
+outcomes are not retried automatically. Mutation tests use disposable homes.
+The official Firstmate command remains responsible for hold lifecycle locking
+and away-posture restrictions; this client does not provide universal atomicity
+against external writers. PR reads bind task, generation, URL and recorded head,
+and distinguish live checks from evidence at a saved revision. GitHub writes,
+worker restarts and production SQL are outside these improvements.
+
+## Remaining operational questions
 
 The [execution report](execution-report.md) supplements the initial inventory
 with isolated Core recovery, editing/review backends and DBX/Craft fixture

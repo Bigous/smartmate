@@ -20,6 +20,17 @@ tenant or test-PR publication destination was selected; do not infer those targe
 
 ## Current implementation
 
+All six user-requested workflow improvements are now implemented in separate
+local commits: search/project filters, attention badges, durable Inbox, catch-up
+baselines, guarded captain-hold answers, and on-demand PR/validation evidence.
+README lists current behavior. The older read-only-only statements below describe
+the earlier baseline; see docs/firstmate.md for the current action boundary.
+Eighteen Node tests and nine Linux Python tests passed, plus real upstream
+Inbox and isolated remote captain-hold close/release contract exercises. Daily
+frames showed Inbox, catch-up, a live hold preview and a real PR/check result.
+Physical form typing/submission and other-client acceptance remain open.
+No fixture note or answer was sent to the active coordinator.
+
 The latest task-board increment replaces Pending/All with Needs attention,
 In progress, Queued and Completed. It consumes the installed Firstmate's
 official snapshot through canonical src/firstmate_fleet.py, independently of
@@ -179,3 +190,5 @@ Inbox is implemented via canonical src/firstmate_actions.py and board/operations
 Catch-up is implemented using per-machine/home shared review baselines. First official observation initializes the baseline; only Mark reviewed advances it. Limited or invalid inventories suppress removal claims. No model call or worker message is used.
 
 Captain-hold responses are implemented with current lifecycle/question tokens and explicit close/release modes. Source changes and stale previews are refused. Exact text is passed in a mode-0600 temporary file to the official command. The real installed scripts and tasks-axi passed close/release/stale-token tests in an isolated temporary home (.local/decision-contract-proof.json). No active task was answered. The preflight check is not atomic with unrelated upstream writers; the official command owns its control lock.
+
+PR/validation evidence is implemented: a fresh official snapshot binds task/generation/recorded PR URL/head before an on-demand gh pr view. Only configured GitHub hosts are accepted; no checks means unknown. Live head mismatches remain visible and evidence is not attributed to a saved revision when none was recorded. The actual active-home PR read returned one check (.local/review-evidence-live.json); rendered native frame is .local/workflow-review-evidence.png.

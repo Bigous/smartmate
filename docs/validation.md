@@ -2,6 +2,13 @@
 
 ## Current status
 
+The six workflow follow-ups passed 18 Node tests and nine Python tests with the
+upstream Inbox fixture configured. Isolated remote tests exercised real captain
+hold close/release and stale-token refusal. Active-home readiness/receipt reads,
+hold preview and PR/check reads passed. Native frames covered action/catch-up
+views. Physical form submission and other client platforms remain unverified.
+See [Firstmate](firstmate.md) for evidence and action boundaries.
+
 The latest [Firstmate integration](firstmate.md) passed 15 Node groups on
 Windows and three Python adapter tests on Debian WSL. It was exercised against
 the actual installed official snapshot and rendered in the lab/daily app with

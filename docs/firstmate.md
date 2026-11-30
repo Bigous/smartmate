@@ -2,6 +2,11 @@
 
 ## Available behavior
 
+All six workflow follow-ups are implemented: task search/projects, attention
+badges, durable Inbox, catch-up baselines, captain-hold answers and on-demand
+PR/validation evidence. Each increment has tests, a README update and its own
+local commit. Source identity remains machine plus home.
+
 Tasks combines the configured home's official backlog with its current task
 observations and the existing independently verified hc terminal identities.
 Four filters replace the earlier Pending/All approximation:
@@ -36,6 +41,33 @@ the selected home's own backlog/tasks and discloses registered-home counts.
 
 ## Sources and transport
 
+src/tasks.js is the canonical pure model, built into module-local copies.
+src/firstmate_actions.py is built into board/actions.py. Explicit actions are
+independent of polling. Inbox drafts and attempt IDs persist locally per source;
+official --request-id provides replay safety. Saved-but-unannounced remains
+distinct from acknowledgement/replies. No model-backed ask/say path is used.
+An uncertain note retry preserves the request ID and exact text.
+
+Attention counts cover the whole fresh source, independent of search. Opening
+Tasks acknowledges its attention versions; stale data shows ?. Catch-up starts
+on first observation and advances only with Mark reviewed. It is an observation
+comparison, not a complete event log; limited inventories suppress removal claims.
+
+Answers require a fresh live preview token over task ID, lifecycle identity,
+title and exact question. Choose close or release explicitly. The adapter
+rechecks the token before invoking the official guarded command and verifies
+the hold is no longer open. This check is not atomic with every external writer.
+Uncertain outcomes are not retried automatically. Legacy lifecycle identities
+with only an answer count are supported and bound to the displayed question.
+Official away-posture restrictions remain authoritative.
+
+PR reads re-read the task/generation/recorded URL/head before gh pr view. GitHub
+is accepted by default; enterprise hosts require config/github-hosts. Live and
+saved task revisions stay separate. Checks distinguish passed, failed, pending
+and unknown, disclosing limits above 100. No checks means unknown; no saved head
+means checks cannot be attributed to a task revision. Only read commands run;
+no review publication or merge is implemented here.
+
 The active home must match the selected machine. Local/unconfigured machines
 show an empty state. The always-present footer owns two independent loops:
 
@@ -65,6 +97,26 @@ reader, never the last log line or prose interpretation. Core activity remains
 a separate observation and does not rewrite an unknown official task state.
 
 ## Evidence — 2026-11-30
+
+The six follow-ups passed 18 Windows Node tests and nine Python tests on Debian
+WSL with SMARTMATE_FIRSTMATE_SOURCE pointing to the research checkout. Tests
+cover project/Unicode search, scoped badges, baseline comparisons, literal Inbox
+stdin, actual upstream idempotent replay, stale decision tokens, exact answer
+text, explicit modes, PR identity and unknown/changed check evidence. The actual
+installed Firstmate scripts/tasks-axi also passed close/release/stale-token
+exercises in a disposable remote home. Active-home ready/receipts, hold preview
+and PR/check reads passed without sending test notes or answers to live tasks.
+Native frames showed Inbox, catch-up, a live hold preview and a real PR/check
+result. Physical form input/submission and other-client acceptance remain open.
+Original shipped navigation/layout/settings/keys were preserved on updates.
+
+A Windows hot-reload lock interrupted the first Inbox install. The installer
+rolled back with matching manifest hashes; repeating the install succeeded.
+
+To repeat the isolated captain-hold contract with an explicitly selected remote
+installation, run `node scripts/validate-firstmate-actions.mjs PERSONAL_CONFIG_JSON`.
+The existing installation supplies the scripts/toolchain; the fixture creates
+its own temporary home/backlog and never answers an existing task.
 
 The active home was confirmed in process environments, with hc selected and an
 installed Firstmate checkout at `977f813e86417613f8183f949e9742c452e3ddb9`.

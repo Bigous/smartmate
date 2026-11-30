@@ -111,6 +111,12 @@ below describe historical implementation, not the current navigation design.
 
 ## Recommended next step
 
+All six requested workflow improvements are delivered in separate tested local
+commits: search/projects, attention badge, Inbox capture/receipts, catch-up,
+captain answers and PR/validation evidence. Next acceptance includes manual
+form input/submission against fixtures and macOS/Ubuntu clients. These
+deliveries do not complete all P0-P6 exit criteria.
+
 Use the [populated laboratory](prototype.md) for manual interaction checks, then
 complete the other client platforms, real coordination/multiuser policy, selected
 PR publication and task-specific database/Craft deployment. The

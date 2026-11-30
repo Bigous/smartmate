@@ -11,6 +11,40 @@ actions=importlib.util.module_from_spec(spec);spec.loader.exec_module(actions)
 
 
 class ActionTests(unittest.TestCase):
+    def test_pr_checks_distinguish_failure_pending_unknown_and_revision_changes(self):
+        data={"headRefOid":"a"*40,"statusCheckRollup":[
+            {"name":"unit","status":"COMPLETED","conclusion":"SUCCESS"},
+            {"name":"lint","status":"COMPLETED","conclusion":"FAILURE"},
+            {"name":"build","status":"IN_PROGRESS"},
+            {"context":"external","state":"PENDING"},
+            {"name":"unreadable"}]}
+        result=actions.summarize_pr(data,"b"*40)
+        self.assertFalse(result["revision_matches"])
+        self.assertEqual(result["counts"],{"passed":1,"failed":1,"pending":2,"unknown":1})
+        self.assertIsNone(actions.summarize_pr({"headRefOid":"a"*40},None)["revision_matches"])
+        self.assertEqual(actions.summarize_pr({"headRefOid":"a"*40},None)["checks"],[])
+        with self.assertRaises(ValueError):actions.summarize_pr({},None)
+
+    def test_review_read_is_bound_to_recorded_task_pr_and_uses_only_gh_view(self):
+        with tempfile.TemporaryDirectory() as name:
+            home=Path(name);url="https://github.com/example/fixture/pull/1";calls=[]
+            task={"id":"work","spawn_gen":"g1","pr":{"url":url,"head":"a"*40},"current_state":{"state":"working","source":"run-step","detail":"CI running"}}
+            snapshot={"schema":"fm-fleet-snapshot.v1","fm_home":name,"tasks":[task],"backlog":{"records":[]}}
+            def fake_run(*args,**kwargs):return 0,json.dumps(snapshot),""
+            def fake_program(h,args,*other,**kwargs):
+                calls.append(args);self.assertEqual(args[:3],["gh","pr","view"])
+                return 0,json.dumps({"url":url,"headRefOid":"a"*40,"statusCheckRollup":[]}),""
+            request={"home":name,"action":"review_evidence","task":"work","generation":"g1","url":url,"recorded_head":"a"*40}
+            with patch.object(actions,"run",fake_run),patch.object(actions,"program",fake_program):
+                for change in [{"url":"https://github.com/other/repo/pull/2"},{"generation":"old"},{"recorded_head":"b"*40}]:
+                    with self.assertRaises(ValueError):actions.execute(home,{**request,**change})
+                self.assertEqual(calls,[])
+                value=actions.execute(home,request)
+                self.assertTrue(value["review"]["pr"]["revision_matches"])
+                self.assertEqual(value["review"]["validation"]["source"],"run-step")
+            for candidate in ["https://evil.example/a/b/pull/1","https://user:password@github.com/a/b/pull/1","https://github.com/a/b/pull/1?token=secret","file:///tmp/pr"]:
+                with self.assertRaises(ValueError):actions.github_url(home,candidate)
+
     def test_decision_requires_current_hold_and_explicit_mode_then_records_exact_words(self):
         with tempfile.TemporaryDirectory() as name:
             home=Path(name);submitted=[]

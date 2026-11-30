@@ -17,6 +17,8 @@ export default class SmartMateBoard extends View {
   mode="tasks";
   actionBusy=false;
   actionMessage="";
+  decisionMessage="";
+  reviewMessage="";
   inbox=null;
 
   source() {
@@ -42,6 +44,10 @@ export default class SmartMateBoard extends View {
       if(command==="preview-decision"){
         const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===this.selected);
         if(row?.holdKind==="captain")await this.previewDecision(row,taskCx);
+      }
+      if(command==="review-evidence"){
+        const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===this.selected);
+        if(row)await this.refreshReview(row,taskCx);
       }
       if(command==="inbox"){this.mode="inbox";this.selected=null;this.loadInbox(taskCx);}
       if(command==="inspect"){
@@ -84,7 +90,7 @@ export default class SmartMateBoard extends View {
       .child(this.button("inbox-back","← Back to tasks",(_event,cx)=>{this.mode="tasks";cx.notify();},t))
       .child(div().text_size(13).font_semibold().child("New request"))
       .child(div().text_size(11).text_color(t.muted).whitespace_normal().child("Save a request for this Firstmate home. It will be picked up through the official Inbox."))
-      .child(Editor.new(this.requestEditor).h(120).flex_none().text_size(12))
+      .child(Editor.new(this.requestEditor).h(120).flex_none().text_size(12).bg(t.background).border_1().border_color(t.input).rounded(4))
       .child(h_flex().gap(5).flex_wrap()
         .child(this.button("inbox-send",this.inboxAttempt?"Retry same request":"Send to Firstmate",(_e,cx)=>cx.spawn(taskCx=>this.sendRequest(taskCx)),t)
           .disabled(this.actionBusy||!this.requestEditor.value().trim()||Boolean(this.inboxAttempt?.saved)))
@@ -124,21 +130,21 @@ export default class SmartMateBoard extends View {
   async previewDecision(row,cx){
     if(this.actionBusy)return;
     const source=this.source();if(!source||!fleetFresh(shared("smartmate.fleetSnapshot"),source))return;
-    this.actionBusy=true;this.actionMessage="Re-reading the current captain hold…";this.decisionPreview=null;cx.notify();
+    this.decisionTask=row.id;this.actionBusy=true;this.decisionMessage="Re-reading the current captain hold…";this.decisionPreview=null;cx.notify();
     try{const value=await firstmateAction(source,{action:"decision_preview",task:row.id},()=>this.source());
       if(sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id){
-        this.decisionPreview={...value.preview,source:sourceIdentity(source)};this.decisionMode=null;this.decisionEditor.set_value("");this.actionMessage="Review this current question and choose how the task should continue.";
+        this.decisionPreview={...value.preview,source:sourceIdentity(source)};this.decisionMode=null;this.decisionEditor.set_value("");this.decisionMessage="Review this current question and choose how the task should continue.";
       }
-    }catch(error){this.actionMessage=error.message;}finally{this.actionBusy=false;cx.notify();}
+    }catch(error){this.decisionMessage=error.message;}finally{this.actionBusy=false;cx.notify();}
   }
   async answerDecision(cx){
     if(this.actionBusy)return;
     const source=this.source(),preview=this.decisionPreview;
     if(!preview||preview.source!==sourceIdentity(source)||preview.task!==this.selected||!this.decisionMode)return;
-    this.actionBusy=true;this.actionMessage="Recording your answer through Firstmate…";cx.notify();
+    this.actionBusy=true;this.decisionMessage="Recording your answer through Firstmate…";cx.notify();
     try{const value=await firstmateAction(source,{action:"decision_answer",task:preview.task,token:preview.token,mode:this.decisionMode,text:this.decisionEditor.value()},()=>this.source());
-      if(preview.source===sourceIdentity(this.source())){this.actionMessage=value.decision.recorded?"Answer recorded; task refreshed. Check the new task state.":"Outcome unconfirmed.";this.decisionPreview=null;run("smart-mate-context.refresh");}
-    }catch(error){this.actionMessage=error.message+" No automatic retry was performed.";this.decisionPreview=null;}
+      if(preview.source===sourceIdentity(this.source())){this.decisionMessage=value.decision.recorded?"Answer recorded; task refreshed. Check the new task state.":"Outcome unconfirmed.";this.decisionPreview=null;run("smart-mate-context.refresh");}
+    }catch(error){this.decisionMessage=error.message+" No automatic retry was performed.";this.decisionPreview=null;}
     finally{this.actionBusy=false;cx.notify();}
   }
   decisionForm(row,config,t){
@@ -149,14 +155,50 @@ export default class SmartMateBoard extends View {
         .disabled(this.actionBusy||!fleetFresh(shared("smartmate.fleetSnapshot"),config)))
       .when(active,el=>el
         .child(div().text_size(11).whitespace_normal().child(preview.question))
-        .child(Editor.new(this.decisionEditor).h(110).flex_none().text_size(12))
+        .child(Editor.new(this.decisionEditor).h(110).flex_none().text_size(12).bg(t.background).border_1().border_color(t.input).rounded(4))
         .child(h_flex().gap(5).flex_wrap()
           .child(this.button("decision-close","Close question",(_e,cx)=>{this.decisionMode="close";cx.notify();},t,this.decisionMode==="close"))
           .child(this.button("decision-release","Resume work",(_e,cx)=>{this.decisionMode="release";cx.notify();},t,this.decisionMode==="release")))
         .child(div().text_size(10).text_color(t.muted).whitespace_normal().child("Close marks the held task complete. Resume removes its hold without completing it. Your exact words will be recorded."))
         .child(this.button("decision-confirm",`Confirm answer${this.decisionMode?" · "+this.decisionMode:""}`,(_e,cx)=>cx.spawn(taskCx=>this.answerDecision(taskCx)),t)
           .disabled(this.actionBusy||!this.decisionMode||!this.decisionEditor.value().trim())))
-      .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(this.actionMessage));
+      .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(this.decisionTask===row.id?this.decisionMessage:""));
+  }
+
+  reviewKey(row,config){return JSON.stringify([sourceIdentity(config),row.id,row.generation,row.pr,row.prHead]);}
+  async refreshReview(row,cx){
+    if(this.actionBusy)return;
+    const source=this.source();if(!source)return;
+    const key=this.reviewKey(row,source);this.reviewTaskKey=key;this.actionBusy=true;this.reviewMessage="Reading task revision, PR and validation evidence…";cx.notify();
+    try{const value=await firstmateAction(source,{action:"review_evidence",task:row.id,generation:row.generation,url:row.pr??null,recorded_head:row.prHead??null},()=>this.source());
+      if(sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id){this.reviewEvidence={key,...value.review};this.reviewMessage="Review evidence refreshed.";}
+    }catch(error){this.reviewMessage=error.message;this.reviewEvidence=null;}finally{this.actionBusy=false;cx.notify();}
+  }
+  reviewView(row,config,t){
+    const evidence=this.reviewEvidence?.key===this.reviewKey(row,config)?this.reviewEvidence:null,pr=evidence?.pr;
+    return v_flex().gap(7).min_w(0)
+      .child(this.button("task-refresh-review","Refresh PR / validation",(_e,cx)=>cx.spawn(taskCx=>this.refreshReview(row,taskCx)),t).disabled(this.actionBusy))
+      .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(this.reviewTaskKey===this.reviewKey(row,config)?this.reviewMessage:""))
+      .when(Boolean(evidence),el=>el
+        .child(div().text_size(11).text_color(t.muted).whitespace_normal().child(evidence.validation?.source==="run-step"
+          ?`Validation: ${evidence.validation.state??"unknown"} · ${evidence.validation.detail??""}`
+          :"No current pipeline verdict supplied by Firstmate. Agent activity does not prove tests passed."))
+        .when(!pr,content=>content.child(div().text_size(11).text_color(t.muted).child("No PR recorded for this task."))))
+      .when(Boolean(pr),el=>el
+        .child(div().text_size(12).font_semibold().whitespace_normal().child(pr.title))
+        .child(div().text_size(11).text_color(t.muted).whitespace_normal().child(`${pr.state} · ${pr.draft?"Draft":"Ready"} · Review: ${pr.review} · Mergeability: ${pr.mergeable}`))
+        .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(`Live revision: ${pr.head}\nTask revision: ${pr.recorded_head??"not recorded"}`))
+        .when(pr.revision_matches!==true,content=>content.child(div().text_size(11).text_color(t.blocked).whitespace_normal()
+          .child(pr.revision_matches===false?"PR revision changed. These checks describe the live PR, not the task's recorded revision.":"No task revision recorded; checks cannot be attributed to a saved task revision.")))
+        .child(div().text_size(11).text_color(t.muted).whitespace_normal().child(pr.checks.length
+          ?`Checks: ${pr.counts.passed} passed · ${pr.counts.failed} failed · ${pr.counts.pending} pending · ${pr.counts.unknown} unknown`
+          :"No checks returned; validation is unknown."))
+        .child(div().text_size(10).text_color(t.dim).child(`Observed: ${new Date(pr.observed_at*1000).toISOString()}`))
+        .when(pr.checks_omitted,content=>content.child(div().text_size(10).text_color(t.blocked).child("Additional checks omitted by the display limit.")))
+        .children(pr.checks.map((check,index)=>v_flex().gap(3).py(4).border_b(1).border_color(t.border).flex_none()
+          .child(div().text_size(11).whitespace_normal().child(check.name))
+          .child(div().text_size(10).text_color(check.bucket==="failed"?t.blocked:t.muted).child(`${check.status} · ${check.result}`))
+          .when(Boolean(safePrUrl(check.url)),content=>content.child(this.button("check-open-"+index,"Open check",(_e,cx)=>cx.open_url(safePrUrl(check.url)),t))))));
   }
 
   button(id,label,action,t,active=false) {
@@ -198,6 +240,7 @@ export default class SmartMateBoard extends View {
         .when(Boolean(row.stateDetail),el=>el.child(field("Detail",row.stateDetail)))
         .when(Boolean(row.backlogState),el=>el.child(field("Backlog",row.backlogState.replaceAll("_"," "))))
         .when(Boolean(row.completion),el=>el.child(div().text_size(11).text_color(t.muted).whitespace_normal().child(row.completion)))))
+      .child(section("PR / VALIDATION",this.reviewView(row,config,t)))
       .when(Boolean(row.holdReason||row.decisions?.length),el=>el.child(section("DECISIONS / HOLDS",v_flex().gap(8)
         .when(Boolean(row.holdReason),content=>content.child(field("Recorded question / reason (up to 8,000 characters)",row.holdReason)))
         .when(Boolean(row.holdKind),content=>content.child(field("Hold kind",row.holdKind)))
@@ -225,7 +268,7 @@ export default class SmartMateBoard extends View {
   render() {
     const t=theme(),config=this.source(),fleet=shared("smartmate.fleetSnapshot"),runtime=shared("smartmate.snapshot");
     const key=config?`${config.machine}:${config.home}`:"";
-    if(key!==this.sourceKey){this.sourceKey=key;this.selected=null;this.filter="attention";this.search.set_value("");this.mode="tasks";this.inbox=null;this.actionMessage="";this.inboxAttempt=null;
+    if(key!==this.sourceKey){this.sourceKey=key;this.selected=null;this.filter="attention";this.search.set_value("");this.mode="tasks";this.inbox=null;this.actionMessage="";this.decisionMessage="";this.reviewMessage="";this.decisionPreview=null;this.inboxAttempt=null;
       try{const draft=JSON.parse(localStorage.getItem(this.draftKey())??"null");this.inboxAttempt=draft?.attempt??null;this.requestEditor.set_value(draft?.text??"");}catch{this.requestEditor.set_value("");}}
     const board=taskBoard(fleet,runtime,config),fresh=fleetFresh(fleet,config);
     const sourceMatches=Boolean(config&&fleet?.machine===config.machine&&fleet.home===config.home);

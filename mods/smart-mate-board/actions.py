@@ -1,5 +1,5 @@
 # Generated from src/firstmate_actions.py.
-"""Explicit, bounded Firstmate actions. Never infer or submit an answer."""
+"""Explicit, bounded Firstmate actions; answers must contain the user's words."""
 import json
 import hashlib
 import os
@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import urlparse
 
 
 def environment(home):
@@ -21,6 +22,39 @@ def environment(home):
                 FM_STATE_OVERRIDE=str(home/"state"), FM_DATA_OVERRIDE=str(home/"data"),
                 FM_CONFIG_OVERRIDE=str(home/"config"), FM_PROJECTS_OVERRIDE=str(home/"projects"),
                 FM_CREW_STATE_NO_FORGE="1",FM_SNAPSHOT_CREW_STATE_TIMEOUT="3",FM_SNAPSHOT_BUDGET="2")
+
+
+def github_url(home,value):
+    if not isinstance(value,str):raise ValueError("No recorded GitHub PR URL")
+    parsed=urlparse(value);allowed={"github.com"}
+    config=home/"config/github-hosts"
+    if config.is_file():
+        allowed.update(line.split("#",1)[0].strip().lower() for line in config.read_text().splitlines() if line.split("#",1)[0].strip())
+    if parsed.scheme!="https" or parsed.netloc.lower() not in allowed or parsed.username or parsed.password or parsed.query or not re.fullmatch(r"/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+/?",parsed.path):
+        raise ValueError("PR must belong to GitHub or an explicitly configured GitHub host")
+    return f"https://{parsed.netloc}{parsed.path.rstrip('/')}"
+
+
+def summarize_pr(data,recorded_head):
+    head=data.get("headRefOid")
+    if not isinstance(head,str) or not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}",head):raise ValueError("GitHub did not return a valid PR revision")
+    checks=[]
+    for item in (data.get("statusCheckRollup") or [])[:100]:
+        status=item.get("status") or item.get("state") or "UNKNOWN"
+        result=item.get("conclusion") or item.get("state") or "UNKNOWN"
+        if status not in ("COMPLETED","SUCCESS","FAILURE","ERROR"):bucket="pending" if status in ("IN_PROGRESS","QUEUED","PENDING","WAITING","REQUESTED") else "unknown"
+        elif result in ("SUCCESS","NEUTRAL","SKIPPED"):bucket="passed"
+        elif result in ("FAILURE","ERROR","TIMED_OUT","CANCELLED","ACTION_REQUIRED","STARTUP_FAILURE","STALE"):bucket="failed"
+        else:bucket="unknown"
+        checks.append({"name":str(item.get("name") or item.get("context") or "Unnamed check")[:300],
+                       "status":status,"result":result,"bucket":bucket,
+                       "url":item.get("detailsUrl") or item.get("targetUrl")})
+    return {"url":data.get("url"),"title":data.get("title"),"state":data.get("state"),"draft":data.get("isDraft"),
+            "head":head,"recorded_head":recorded_head,"revision_matches":head==recorded_head if recorded_head else None,
+            "review":data.get("reviewDecision") or "UNKNOWN","mergeable":data.get("mergeable") or "UNKNOWN",
+            "checks":checks,"checks_omitted":len(data.get("statusCheckRollup") or [])>100,
+            "counts":{bucket:sum(check["bucket"]==bucket for check in checks) for bucket in ("passed","failed","pending","unknown")},
+            "observed_at":time.time()}
 
 
 def decision_preview(home,task):
@@ -44,10 +78,14 @@ def run(home, script, args, body=None, timeout=15):
     command=home/"bin"/script
     if not command.is_file():
         raise ValueError("Required Firstmate capability is unavailable: "+script)
+    return program(home,["bash",str(command),*args],body,timeout)
+
+
+def program(home,argv,body=None,timeout=15):
     with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors, tempfile.TemporaryFile() as stdin:
         if body is not None:
             stdin.write(body.encode("utf-8")); stdin.seek(0)
-        process=subprocess.Popen(["bash",str(command),*args],cwd=home,env=environment(home),
+        process=subprocess.Popen(argv,cwd=home,env=dict(environment(home),GH_PROMPT_DISABLED="1",GIT_TERMINAL_PROMPT="0"),
                                  stdin=stdin,stdout=output,stderr=errors,start_new_session=True)
         deadline=time.monotonic()+timeout
         try:
@@ -70,6 +108,31 @@ def execute(home, request):
     environment(home)
     if request.get("home")!=str(home):raise ValueError("Request home changed")
     action=request.get("action")
+    if action=="review_evidence":
+        task_id=request.get("task")
+        if not isinstance(task_id,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}",task_id):raise ValueError("Invalid task identity")
+        code,out,_=run(home,"fm-fleet-snapshot.sh",["--json"])
+        if code:raise ValueError("Cannot re-read task evidence")
+        snapshot=json.loads(out)
+        if snapshot.get("schema")!="fm-fleet-snapshot.v1" or snapshot.get("fm_home")!=str(home):raise ValueError("Review source home mismatch")
+        task=next((row for row in snapshot.get("tasks",[]) if row.get("id")==task_id),{})
+        backlog=next((row for row in snapshot.get("backlog",{}).get("records",[]) if row.get("id")==task_id and row.get("structured")),{})
+        if not task and not backlog:raise ValueError("Task no longer present in this home")
+        if request.get("generation") and request["generation"]!=task.get("spawn_gen"):raise ValueError("Task generation changed")
+        pr=task.get("pr") or {};url=pr.get("url") or backlog.get("pr_url");head=pr.get("head")
+        if url!=request.get("url") or head!=request.get("recorded_head"):raise ValueError("Recorded PR identity changed; refresh Tasks first")
+        current=task.get("current_state") or {}
+        validation={key:current.get(key) for key in ("state","source","detail","observed_at")}
+        review={"task":task_id,"validation":validation,"pr":None}
+        if url:
+            canonical=github_url(home,url)
+            fields="url,title,state,isDraft,headRefOid,reviewDecision,mergeable,statusCheckRollup"
+            code,out,err=program(home,["gh","pr","view",canonical,"--json",fields])
+            if code:raise ValueError("GitHub PR read failed: "+err[:500])
+            data=json.loads(out)
+            if github_url(home,data.get("url")).lower()!=canonical.lower():raise ValueError("GitHub response belongs to another PR")
+            review["pr"]=summarize_pr(data,head)
+        return {"review":review}
     if action=="decision_preview":return {"preview":decision_preview(home,request.get("task"))}
     if action=="decision_answer":
         text=request.get("text");mode=request.get("mode")
