@@ -2,7 +2,7 @@ import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { focused, spaces, panes, machines, props, theme, exec, checking, nextCommand, shared, terminals, setShared, appHome, readTextFile, window } from "herdr";
 import { resolveTarget, sameTarget } from "./target.js";
-import { sourceIdentity, taskBoard, reviewBaseline, taskSource, taskSources } from "./tasks.js";
+import { sourceIdentity, taskBoard, reviewBaseline, taskSource, taskSources, connectionHealth } from "./tasks.js";
 
 function currentTarget() {
   return resolveTarget({ focus: focused(), spaces: spaces(), panes: panes(), machines: machines(),
@@ -138,11 +138,14 @@ export default class SmartMateContext extends View {
     let target;
     let unavailable;
     try { target = currentTarget(); } catch (error) { unavailable = error.message; }
+    const source=this.source(),health=connectionHealth(source,machines().find(machine=>machine.name===source?.machine),shared("smartmate.snapshot"),shared("smartmate.fleetSnapshot"));
     return h_flex().size_full().min_w(0).px(10).gap(8).items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(10).text_color(t.muted)
       .child(div().size(5).rounded(3).bg(target?t.idle:t.dim))
       .child(div().flex_none().child(target?.alias??"No remote worker"))
       .child(div().flex_1().min_w(0).truncate().tooltip(this.message||target?.folder||unavailable||"")
         .child(this.message||target?.folder||unavailable||"Select a worker"))
+      .child(div().id("connection-status").max_w(230).truncate().cursor_pointer().accessibility_label("Open connection diagnostics").tooltip(health.label+" · "+health.detail)
+        .on_click(()=>run("smart-mate-chrome.diagnostics")).child(health.label))
       .when(Boolean(target?.taskId),el=>el.child(div().max_w(180).truncate().tooltip(target.taskId).child(target.taskId)));
   }
 }

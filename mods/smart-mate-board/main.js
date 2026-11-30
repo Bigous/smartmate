@@ -1,7 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Editor, EditorState } from "gpui-base";
-import { props, theme, run, shared, setShared, nextCommand, checking, spaces, focused, openOverlay, exec, appHome, layout, window } from "herdr";
-import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity, reviewBaseline, catchupChanges, consolidatedHomes, artifactTaskFor, attentionItems, rememberEntry } from "./model.js";
+import { props, theme, run, shared, setShared, nextCommand, checking, spaces, focused, machines, openOverlay, exec, appHome, layout, window } from "herdr";
+import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity, reviewBaseline, catchupChanges, consolidatedHomes, artifactTaskFor, attentionItems, rememberEntry, connectionHealth } from "./model.js";
 import { firstmateAction } from "./operations.js";
 
 const labels = { working:"Working", parked:"Validation gate", paused:"Paused", done:"Done reported",
@@ -43,6 +43,7 @@ export default class SmartMateBoard extends View {
       if(command==="refresh")run("smart-mate-context.refresh");
       if(taskGroups.some(([id])=>id===command)){this.filter=command;this.selected=null;}
       if(command==="back"){this.selected=null;this.mode="tasks";}
+      if(command==="diagnostics"){this.mode="diagnostics";this.selected=null;}
       if(command==="saved"){this.mode="saved";this.selected=null;}
       if(command==="attention"){this.mode="attention";this.selected=null;}
       if(command==="catchup"){this.mode="catchup";this.selected=null;}
@@ -94,6 +95,15 @@ export default class SmartMateBoard extends View {
     const scope=JSON.stringify([this.source()?.machine,this.source()?.home,this.source()?.session]);
     const entry={kind,scope,id:profile?JSON.stringify([row.id,profile.id,profile.url]):row.id,task:row.id,label:profile?.label??row.title,profile:profile?.id,url:profile?.url};
     setShared("smartmate.savedEntries",rememberEntry(shared("smartmate.savedEntries")??[],entry,pin));
+  }
+  diagnosticsView(config,t){
+    const health=connectionHealth(config,machines().find(machine=>machine.name===config?.machine),shared("smartmate.snapshot"),shared("smartmate.fleetSnapshot"));
+    return v_flex().px(12).pb(12).gap(9).flex_1().min_h(0).overflow_y_scrollbar()
+      .child(this.button("diagnostics-back","← Back to tasks",(_e,cx)=>{this.mode="tasks";cx.notify();},t))
+      .child(div().text_size(14).font_semibold().child("Connection diagnostics"))
+      .children([health.label,health.detail,"Machine: "+(config?.machine??"not selected"),"Firstmate home: "+(config?.home??"not configured"),"Expected Core session: "+(config?.session??"not configured"),"Identity last success: "+health.identityAt,"Official snapshot last success: "+health.fleetAt].map(text=>div().text_size(11).whitespace_normal().child(text)))
+      .child(this.button("diagnostics-refresh","Retry observation",()=>run("smart-mate-context.refresh"),t))
+      .child(div().text_size(10).text_color(t.muted).whitespace_normal().child("Retry only re-reads observations. It does not restart Core/Firstmate, reconnect a machine or change workers. Use native Settings > Machines for connection management."));
   }
   savedView(board,t){
     const scope=JSON.stringify([this.source()?.machine,this.source()?.home,this.source()?.session]);
@@ -712,6 +722,7 @@ export default class SmartMateBoard extends View {
       .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
         .child(this.button("smartmate-all-homes","All homes / secondmates",(_e,cx)=>{this.mode="homes";cx.notify();},t))))
       .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
+        .child(this.button("connection-diagnostics","Connection",(_e,cx)=>{this.mode="diagnostics";cx.notify();},t))
         .child(this.button("saved-items","Favorites / Recent",(_e,cx)=>{this.mode="saved";cx.notify();},t))
         .child(this.button("attention-center","Attention center",(_e,cx)=>{this.mode="attention";cx.notify();},t))
         .child(this.button("history-lookup","History lookup",(_e,cx)=>{this.mode="history";this.historyResult=null;cx.notify();},t))))
@@ -735,6 +746,7 @@ export default class SmartMateBoard extends View {
       .when(this.mode==="inbox",el=>el.child(this.inboxView(t)))
       .when(this.mode==="catchup",el=>el.child(this.catchupView(board,config,fresh,t)))
       .when(this.mode==="homes",el=>el.child(this.homesView(t)))
+      .when(this.mode==="diagnostics",el=>el.child(this.diagnosticsView(config,t)))
       .when(this.mode==="saved",el=>el.child(this.savedView(board,t)))
       .when(this.mode==="attention",el=>el.child(this.attentionView(board,config,fresh,t)))
       .when(this.mode==="history",el=>el.child(this.historyView(t)))

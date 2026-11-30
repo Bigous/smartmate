@@ -257,3 +257,5 @@ Favorites/recent: bounded client-persistent tasks/applications and Editor files,
 File search: Editor Find files and command-palette entry, bounded Git inventory, ignored-file/symlink confinement tests on Debian WSL. Opening results rechecks the worker and retains existing dirty-draft refusal.
 
 Delivery summary: new task-guarded read-only Git adapter and explicit multi-section refresh. Partial failures, missing verdicts and late task changes tested; summary is not a release/readiness verdict.
+
+Connection diagnostics: footer status opens a dedicated Tasks page. Reachability, identity/fleet errors and staleness are separate; timestamps remain source-scoped. State transitions and retry dispatch tested.

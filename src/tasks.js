@@ -199,3 +199,16 @@ export function rememberEntry(entries,entry,pin=false){
   const all=[next,...entries.filter(item=>savedEntryKey(item)!==key)];
   return [...all.filter(item=>item.pinned).slice(0,30),...all.filter(item=>!item.pinned).slice(0,30)];
 }
+
+export function connectionHealth(source, machine, runtime, fleet, now=Date.now()) {
+  const timestamp=value=>Number.isFinite(value)&&value>0&&now>=value?new Date(value).toISOString():'No valid successful observation';
+  if(!source)return {state:'unconfigured',label:'No Firstmate source',detail:'Select a configured remote workspace.',identityAt:null,fleetAt:null};
+  const identity=runtime?.machine===source.machine&&runtime?.home===source.home?runtime:null;
+  const official=fleet?.machine===source.machine&&fleet?.home===source.home?fleet:null;
+  const common={identityAt:timestamp(identity?.receivedAt),fleetAt:timestamp(official?.receivedAt)};
+  if(!machine||machine.layout!=='ready')return {...common,state:'disconnected',label:'Executor / Core disconnected',detail:'Herdr reports '+(machine?.layout??'no connection')+'. This does not identify whether VPN, SSH or Core failed. Check Settings > Machines.'};
+  if(identity?.error)return {...common,state:'identity-error',label:'Core connected · identity read failed',detail:identity.error};
+  if(official?.error)return {...common,state:'firstmate-error',label:'Core connected · Firstmate read failed',detail:official.error};
+  if(!usableSnapshot(identity,source.machine,source.home,now)||!fleetFresh(official,source,now))return {...common,state:'stale',label:'Core connected · task data stale',detail:'Identity requires a successful read within 20 seconds; the official snapshot within 90 seconds. Refresh to retry.'};
+  return {...common,state:'ready',label:'Core connected · task data recent',detail:'Recent observations only; connection status does not prove coordinator readiness or job success.'};
+}

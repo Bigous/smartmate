@@ -105,3 +105,5 @@ The layout, owned modules, [RECIPE.md](RECIPE.md) and native [preview.png](previ
 - Editor > Find files searches Git-tracked and nonignored untracked paths in the current worktree, with accent-insensitive terms and up to 100 results. Open here preserves unsaved drafts; VS Code uses the verified host/worktree. External symlinks and changed-worker results are refused.
 
 - Task > Delivery summary reads Git branch/revision/changed paths, PR/checks, validation, verified attachments and worktree job results in one view. Each unavailable section stays explicit, revision mismatches remain visible, and observations become stale after 90 seconds. Refresh is read-only and never declares a task delivered.
+
+- The footer connection indicator and Tasks > Connection separate Core disconnection, identity-read errors, official Firstmate-read errors and stale observations. Diagnostics shows last successful read times and offers read-only retry; it does not restart workers or guess whether VPN/SSH caused a disconnect.

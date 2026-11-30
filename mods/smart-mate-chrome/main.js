@@ -26,6 +26,11 @@ export default class SmartMateChrome extends View {
     }
     cx.spawn(async taskCx=>{for(;;){const command=await nextCommand();
       if(panels.some(([id])=>id===command))this.toggle(command);
+      if(command==="diagnostics"){
+        const body=find(layout(),"panel-body"),panel=find(layout(),"panel");
+        if(panel?.hidden||body?.active!=="tasks"||shared("smartmate.taskView")==="artifacts")this.toggle("tasks");
+        run("smart-mate-board.diagnostics");
+      }
       if(command==="sidebar")this.sidebar();
       if(command==="motion")setShared("smartmate.reducedMotion",!shared("smartmate.reducedMotion"));
       taskCx.notify();

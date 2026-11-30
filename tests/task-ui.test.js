@@ -154,3 +154,17 @@ test("delivery summary keeps partial failures explicit and refuses late cross-ta
  f.view.delivery=null;f.context.firstmateAction=async()=>{f.view.selected='b';return {jobs:[]};};
  await f.view.refreshDelivery(f.rows[0],f.cx);assert.equal(f.view.delivery,null);assert.match(f.view.deliveryMessage,/changed/);
 });
+
+
+test("connection diagnostics separate Core reachability from stale or failed Firstmate reads",()=>{
+ const f=fixture(),now=Date.now(),fleet={machine:'dev',home:f.source.home,receivedAt:now,fleet:{schema:'fm-fleet-snapshot.v1',fm_home:f.source.home}};
+ assert.equal(model.connectionHealth(f.source,{layout:'offline'},f.runtime,fleet).state,'disconnected');
+ assert.equal(model.connectionHealth(f.source,{layout:'ready'},{...f.runtime,error:'identity denied'},fleet).state,'identity-error');
+ assert.equal(model.connectionHealth(f.source,{layout:'ready'},f.runtime,{...fleet,error:'Firstmate unavailable'}).state,'firstmate-error');
+ assert.equal(model.connectionHealth(f.source,{layout:'ready'},f.runtime,fleet).state,'ready');
+ assert.equal(model.connectionHealth(f.source,{layout:'ready'},f.runtime,fleet,now+91000).state,'stale');
+ assert.equal(model.connectionHealth(f.source,{layout:'ready'},{...f.runtime,home:'/other'},fleet).state,'stale');
+ f.context.machines=()=>[{name:'dev',layout:'ready'}];f.view.diagnosticsView(f.source,f.theme);
+ f.find(f.view.diagnosticsView(f.source,f.theme),'diagnostics-refresh').props.on_click({},f.cx);
+ assert.equal(f.calls[0].command,'smart-mate-context.refresh');
+});
