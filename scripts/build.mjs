@@ -23,5 +23,6 @@ export function build() {
   for(const [mod,name] of [["smart-mate-board","model.js"],["smart-mate-chrome","tasks.js"],["smart-mate-context","tasks.js"]])
     writeFileSync(join(root,"mods",mod,name),tasks);
   writeFileSync(join(root,"mods/smart-mate-board/actions.py"),"# Generated from src/firstmate_actions.py.\n"+readFileSync(join(root,"src/firstmate_actions.py"),"utf8"));
+  writeFileSync(join(root,"mods/smart-mate-file-menu/launch-code.mjs"),readFileSync(join(root,"src/launch-code.mjs")));
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) build();

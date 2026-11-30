@@ -1,8 +1,9 @@
 import { View, div } from "gpui-kit";
 import { v_flex } from "gpui-base";
-import { props, theme, closeOverlay } from "herdr";
+import { props, theme, closeOverlay, spaces, panes, appHome, exec } from "herdr";
+import { fileLaunch } from "./launch-target.js";
 
-const choices = [["Copy Relative Path", "relative"], ["Copy Full Path", "full"]];
+const choices = [["Copy Relative Path", "relative"], ["Copy Full Path", "full"], ["Open in VSCode", "vscode"]];
 
 export default class FileMenu extends View {
   init(_props, cx) {
@@ -12,6 +13,14 @@ export default class FileMenu extends View {
   }
 
   choose(index, cx) {
+    if(index===2){
+      if(this.busy)return;this.busy=true;
+      cx.spawn(async cx=>{try{
+        const action=fileLaunch(props(),spaces(),panes());
+        const result=await exec("node",[`${appHome()}/mods/smart-mate-file-menu/launch-code.mjs`,action.command,...action.args],{timeout:15000});
+        if(result.code!==0)throw new Error("VS Code launch failed");closeOverlay(props().overlay);
+      }catch(error){this.message=error.message;}finally{this.busy=false;cx.notify();}});return;
+    }
     const key = choices[index]?.[1], value = key && props()?.[key];
     if (typeof value !== "string" || !value) return;
     cx.write_to_clipboard(value);
@@ -34,6 +43,7 @@ export default class FileMenu extends View {
         .h(31).px(8).rounded(7).flex().items_center().cursor_pointer()
         .when(index === this.at, el => el.bg(t.selected))
         .hover(el => el.bg(t.hover)).tooltip(props()?.[key] ?? "")
-        .on_click((_event, cx) => this.choose(index, cx)).child(label)));
+        .on_click((_event, cx) => this.choose(index, cx)).child(label)))
+      .when(Boolean(this.message),el=>el.child(div().p(8).text_size(11).text_color(t.blocked).whitespace_normal().child(this.message)));
   }
 }

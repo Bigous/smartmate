@@ -1,7 +1,7 @@
 // A lazy file browser for the focused pane's folder, with bounded read-only previews.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
-import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, openOverlay } from "herdr";
+import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, openOverlay, props } from "herdr";
 import { filePaths } from "./paths.js";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
@@ -260,7 +260,9 @@ export default class Files extends View {
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
           openOverlay({ mod: "smart-mate-file-menu", kind: "popup", width: 224,
-            props: filePaths(this.root, path) });
+            props: {...filePaths(this.root,path),root:this.root,machine:this.on??null,
+              space:spaces().find(space=>space.active)?.id,pane:focused()?.pane,
+              launcher:props()?.launcher??"code",sshHosts:props()?.sshHosts??{}} });
         })
         .child(entry.dir ? svg(`mods/smart-mate-files/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.dim) : div().w(12).flex_none())
         .child(svg(`mods/smart-mate-files/${entry.dir ? "folder" : "file"}.svg`).size(14).flex_none().text_color(t.muted))

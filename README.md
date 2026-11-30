@@ -72,3 +72,5 @@ Primary references: [Herdr](https://herdr.dev/), [Firstmate](https://github.com/
 - Since last review compares the current source with a persisted baseline: new tasks, changed attention, group transitions and records no longer present. Mark reviewed advances the baseline explicitly; missing rows never imply completion.
 - Respond to formal captain holds after a fresh question preview. Explicitly choose Close question or Resume work; answers retain your exact words, changed holds are refused, and uncertain outcomes are never automatically retried. Other worker decision events remain view-only.
 - Task details can refresh the recorded GitHub PR, review state, checks and Firstmate validation evidence on demand. Live and recorded revisions are shown separately; unknown checks and missing task revisions are explicit. Reads never publish reviews or merge PRs.
+
+- Files right-click now includes Open in VSCode for the clicked file or folder, preserving its local/SSH execution host and rejecting workspace changes.
