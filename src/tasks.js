@@ -177,3 +177,17 @@ export function logicalPanel(body,toolSection="edit",taskView="tasks"){
   if(body?.active==="tools")return toolSection;
   return body?.active??null;
 }
+
+// Explicit observations are advisory; stale or different-generation evidence never becomes current.
+export function attentionItems(rows, observations={}, now=Date.now()) {
+  return rows.flatMap(row=>{
+    const observed=observations[row.id];
+    const current=observed&&observed.generation===row.generation&&observed.worktree===row.worktree&&now-observed.at>=0&&now-observed.at<90000;
+    const reasons=[];
+    if(row.group==='attention')reasons.push(row.holdKind==='captain'?'Answer requested':row.blockers?.length?'Blocked dependencies':'Task needs attention');
+    if(row.status==='failed')reasons.push('Worker reported failure');
+    if(current&&now-(observed.validationAt??observed.at)<90000&&observed.validationFailed)reasons.push('Validation or PR checks failed');
+    if(current&&now-(observed.jobsAt??observed.at)<90000&&observed.failedJobs?.length)reasons.push(observed.failedJobs.length+' failed runbook job(s)');
+    return reasons.length?[{...row,reasons}]:[];
+  });
+}

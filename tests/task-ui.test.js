@@ -101,3 +101,14 @@ test("standalone Artifacts previews use their chosen task without changing the i
   assert.equal(f.view.resourcePreview.kind,"text");assert.equal(f.view.resourceText.value(),"Verified report for B");
   assert.equal(f.view.resourcePreview.key,f.view.resourceKey(f.rows[1],f.source));assert.equal(f.view.selected,"a");
 });
+
+
+test("attention center expires failures and opens the exact task without sending actions",()=>{
+ const f=fixture();f.view.observeTask(f.rows[0],{failedJobs:['job-1']});
+ let page=f.view.attentionView({rows:f.rows},f.source,true,f.theme);
+ assert.match(text(page),/failed runbook/);f.find(page,'attention-item-0').props.on_click({},f.cx);
+ assert.equal(f.view.selected,'a');assert.equal(f.calls.length,0);
+ const observations=f.shared['smartmate.taskObservations'][model.sourceIdentity(f.source)];
+ assert.equal(model.attentionItems(f.rows,observations,Date.now()+91000).some(row=>row.id==='a'),false);
+ assert.equal(model.attentionItems([{...f.rows[0],generation:'new'}],observations).length,0);
+});

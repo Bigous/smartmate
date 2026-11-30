@@ -1,7 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Editor, EditorState } from "gpui-base";
 import { props, theme, run, shared, setShared, nextCommand, checking, spaces, focused, openOverlay, exec, appHome, layout, window } from "herdr";
-import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity, reviewBaseline, catchupChanges, consolidatedHomes, artifactTaskFor } from "./model.js";
+import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity, reviewBaseline, catchupChanges, consolidatedHomes, artifactTaskFor, attentionItems } from "./model.js";
 import { firstmateAction } from "./operations.js";
 
 const labels = { working:"Working", parked:"Validation gate", paused:"Paused", done:"Done reported",
@@ -43,6 +43,7 @@ export default class SmartMateBoard extends View {
       if(command==="refresh")run("smart-mate-context.refresh");
       if(taskGroups.some(([id])=>id===command)){this.filter=command;this.selected=null;}
       if(command==="back"){this.selected=null;this.mode="tasks";}
+      if(command==="attention"){this.mode="attention";this.selected=null;}
       if(command==="catchup"){this.mode="catchup";this.selected=null;}
       if(command==="homes"){this.mode="homes";this.selected=null;}
       if(command==="history"){
@@ -88,6 +89,21 @@ export default class SmartMateBoard extends View {
     }});
   }
 
+  observeTask(row,patch){
+    const source=this.source(),all=shared("smartmate.taskObservations")??{},key=sourceIdentity(source);
+    const previous=all[key]?.[row.id];
+    const compatible=previous?.generation===row.generation&&previous?.worktree===row.worktree;
+    setShared("smartmate.taskObservations",{...all,[key]:{...(all[key]??{}),[row.id]:{...(compatible?previous:{}),...patch,...(Object.hasOwn(patch,"validationFailed")?{validationAt:Date.now()}:{}),...(Object.hasOwn(patch,"failedJobs")?{jobsAt:Date.now()}:{}),generation:row.generation,worktree:row.worktree,at:Date.now()}}});
+  }
+  attentionView(board,config,fresh,t){
+    const items=attentionItems(board.rows,(shared("smartmate.taskObservations")??{})[sourceIdentity(config)]);
+    return v_flex().px(12).pb(12).gap(8).flex_1().min_h(0).overflow_y_scrollbar()
+      .child(this.button("attention-back","← Back to tasks",(_e,cx)=>{this.mode="tasks";cx.notify();},t))
+      .child(div().text_size(14).font_semibold().child("Attention center"))
+      .child(div().text_size(11).text_color(t.muted).whitespace_normal().child(fresh?"Current task decisions and recently inspected failures. PR checks and runbooks are read on demand in task details; this is not a complete background monitor.":"Cached tasks only. Refresh before acting; failure observations expire after 90 seconds."))
+      .children(items.map((row,index)=>this.button("attention-item-"+index,row.title+" · "+row.reasons.join(" / "),(_e,cx)=>{this.selected=row.id;this.mode="tasks";cx.notify();},t).h_auto().py(8).whitespace_normal()))
+      .when(!items.length,el=>el.child(div().text_size(12).text_color(t.muted).child("No pending attention in the observed data.")));
+  }
   draftKey(){return "inbox-draft:"+sourceIdentity(this.source());}
   homesView(t){
     const machine=spaces().find(space=>space.id===focused()?.space)?.machine;
@@ -404,7 +420,7 @@ export default class SmartMateBoard extends View {
   async loadRuns(row,cx){
     if(this.actionBusy)return;const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;this.runsKey=key;this.runsMessage="Reading durable runbook results…";cx.notify();
     try{const value=await firstmateAction(source,{action:"runbook_list",task:row.id},()=>this.source());
-      if(sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id){this.runbookJobs={key,jobs:value.jobs};this.runsMessage="Runbook results refreshed.";}
+      if(sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id){this.runbookJobs={key,jobs:value.jobs};this.observeTask(row,{failedJobs:value.jobs.filter(job=>job.state.stage==="failed").map(job=>job.id)});this.runsMessage="Runbook results refreshed.";}
     }catch(error){this.runsMessage=error.message;}finally{this.actionBusy=false;cx.notify();}
   }
   async startRunbook(row,profile,cx){
@@ -496,7 +512,7 @@ export default class SmartMateBoard extends View {
     const source=this.source();if(!source)return;
     const key=this.reviewKey(row,source);this.reviewTaskKey=key;this.actionBusy=true;this.reviewMessage="Reading task revision, PR and validation evidence…";cx.notify();
     try{const value=await firstmateAction(source,{action:"review_evidence",task:row.id,generation:row.generation,url:row.pr??null,recorded_head:row.prHead??null},()=>this.source());
-      if(sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id){this.reviewEvidence={key,...value.review};this.reviewMessage="Review evidence refreshed.";}
+      if(sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id){this.reviewEvidence={key,...value.review};this.observeTask(row,{validationFailed:Boolean(value.review.pr?.counts?.failed||["failed","failure","error"].includes(value.review.validation?.state))});this.reviewMessage="Review evidence refreshed.";}
     }catch(error){this.reviewMessage=error.message;this.reviewEvidence=null;}finally{this.actionBusy=false;cx.notify();}
   }
   reviewView(row,config,t){
@@ -633,6 +649,7 @@ export default class SmartMateBoard extends View {
       .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
         .child(this.button("smartmate-all-homes","All homes / secondmates",(_e,cx)=>{this.mode="homes";cx.notify();},t))))
       .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
+        .child(this.button("attention-center","Attention center",(_e,cx)=>{this.mode="attention";cx.notify();},t))
         .child(this.button("history-lookup","History lookup",(_e,cx)=>{this.mode="history";this.historyResult=null;cx.notify();},t))))
       .when(Boolean(config)&&(!fresh||reading),el=>el.child(div().mx(12).mb(8).p(8).rounded(4).bg(t.chrome)
         .text_size(10.5).text_color(t.muted).whitespace_normal()
@@ -653,6 +670,7 @@ export default class SmartMateBoard extends View {
       .when(this.mode==="inbox",el=>el.child(this.inboxView(t)))
       .when(this.mode==="catchup",el=>el.child(this.catchupView(board,config,fresh,t)))
       .when(this.mode==="homes",el=>el.child(this.homesView(t)))
+      .when(this.mode==="attention",el=>el.child(this.attentionView(board,config,fresh,t)))
       .when(this.mode==="history",el=>el.child(this.historyView(t)))
       .when(!selected&&this.mode==="tasks",el=>el.child(v_flex().id("smartmate-task-list").px(12).pb(10).gap(6).flex_1().min_h(0).overflow_y_scrollbar()
         .children(visible.map(row=>v_flex().id("task-"+row.id).p(10).gap(6).flex_none().rounded(5).border_1().border_color(t.border).bg(t.chrome)

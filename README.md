@@ -97,3 +97,5 @@ The [task workspace evidence](docs/task-workspace.md) records actual host/client
 ## Herdr Gallery
 
 The layout, owned modules, [RECIPE.md](RECIPE.md) and native [preview.png](preview.png) are prepared for gallery discovery. The `herdr-layout` topic has not been activated as part of this preparation. [Capture and publication steps](docs/gallery.md) keep the indexing trigger separate from reviewing the assets.
+
+- Attention center combines current task decisions with recently inspected failed PR/validation checks and runbook jobs. Failure observations expire after 90 seconds and remain source/generation scoped; checks and job reads are on demand.

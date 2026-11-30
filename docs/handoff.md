@@ -247,3 +247,7 @@ The user found Close question / Resume work appeared inert. Those were mode sele
 
 ## Unified Artifacts and preview-button usability
 The user requested the toolbar Artifacts experience be unified with task resource details, and reported preview buttons appeared inert. Artifacts now routes to the same board instance/resource renderer; old VS Code-only artifact rendering is retired. Opening from task details preserves the inspected task; otherwise a fresh matching worker is associated or a scoped task chooser is shown. Late reads cannot populate another task/home/generation. Saved legacy Artifacts views migrate through the single toolbar controller. Preview proofs are per card, inline statuses show progress/errors, and Open application rechecks expired/unverified previews rather than silently refusing. Thirty-three Node tests cover these callback/route/scope paths with fake transport/browser, without submitting a real decision. The user authorized committing these changes and public publication on 2026-11-30.
+
+## Daily productivity increments (2026-11-30)
+
+Attention center: source/generation-bound task decisions and recently inspected failures. Checks/jobs remain on demand; independent observations expire after 90 seconds. Node interaction/expiry tests and native board check passed. No coordinator action was sent.
