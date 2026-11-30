@@ -253,3 +253,5 @@ The user requested the toolbar Artifacts experience be unified with task resourc
 Attention center: source/generation-bound task decisions and recently inspected failures. Checks/jobs remain on demand; independent observations expire after 90 seconds. Node interaction/expiry tests and native board check passed. No coordinator action was sent.
 
 Favorites/recent: bounded client-persistent tasks/applications and Editor files, scoped to their source/worktree. Removed tasks and changed preview mappings are refused. Model and actual saved-view callbacks tested.
+
+File search: Editor Find files and command-palette entry, bounded Git inventory, ignored-file/symlink confinement tests on Debian WSL. Opening results rechecks the worker and retains existing dirty-draft refusal.

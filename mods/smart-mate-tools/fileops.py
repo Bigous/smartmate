@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import stat
+import subprocess
+import unicodedata
 import sys
 import tempfile
 import uuid
@@ -24,6 +26,32 @@ def read_limited(path):
 
 def operate(request):
     root = Path(request["root"]).resolve(strict=True)
+    if request["action"] == "search":
+        query = request.get("query", "").strip()
+        if not query or len(query) > 200:
+            raise ValueError("Enter 1 to 200 characters to search")
+        result = subprocess.run(["git", "-C", str(root), "ls-files", "--cached", "--others", "--exclude-standard", "-z"], capture_output=True, timeout=5)
+        if result.returncode:
+            raise ValueError("File search requires a readable Git worktree")
+        # Bound decoding and UI results, including very large repositories.
+        raw = result.stdout[:2097152]
+        bounded = len(result.stdout) > len(raw)
+        if bounded:
+            raw = raw.rsplit(b"\0", 1)[0] + b"\0"
+        normalize = lambda text: "".join(c for c in unicodedata.normalize("NFD", text.casefold()) if not unicodedata.combining(c))
+        terms = normalize(query).split()
+        paths = []
+        for name in sorted(set(raw.decode("utf8", errors="replace").split("\0"))):
+            if not name or any(ord(c) < 32 or ord(c) == 127 for c in name):
+                continue
+            if not all(term in normalize(name) for term in terms):
+                continue
+            candidate = root / name
+            if candidate.is_file() and root in candidate.resolve().parents:
+                paths.append(name)
+            if len(paths) > 100:
+                break
+        return {"root": str(root), "paths": paths[:100], "truncated": bounded or len(paths) > 100}
     name = Path(request["path"])
     target = (root / name).resolve(strict=True)
     if root not in target.parents or not target.is_file():

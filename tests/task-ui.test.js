@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import {readFileSync} from "node:fs";
 import * as model from "../src/tasks.js";
+import * as targets from "../src/context.js";
 
 function element(type="element"){
   const node={type,props:{},content:[]};let proxy;
@@ -122,4 +123,20 @@ test("favorites remain scoped and changed preview mappings cannot launch saved a
  let entries=[];for(let i=0;i<100;i++)entries=model.rememberEntry(entries,{kind:'task',scope:'a',id:String(i)});
  assert.equal(entries.length,30);entries=model.rememberEntry(entries,entries[0],true);assert.equal(entries[0].pinned,true);
  entries=model.rememberEntry(entries,entries[0]);assert.equal(entries[0].pinned,true);
+});
+
+
+test("file search refuses late worker results and preserves dirty drafts on result opening",async()=>{
+ const f=fixture(),target={machine:'dev',folder:'/work/a',terminal:'dev/t1',alias:'dev',command:'code',home:'/fixture/home',taskId:'a'};
+ Object.assign(f.context,targets,{checking:()=>false,readTextFile:async()=> 'fixture backend'});
+ const view=load('mods/smart-mate-tools/main.js','SmartMateTools',f.context);
+ let current=target,resolve;view.target=()=>current;view.findQuery={value:()=> 'session'};
+ f.context.exec=()=>new Promise(done=>resolve=done);
+ const pending=view.findFiles(f.cx);await new Promise(done=>setTimeout(done,0));current={...target,folder:'/other'};
+ resolve({code:0,stdout:JSON.stringify({root:'/work/a',paths:['session.ts']})});await pending;
+ assert.equal(view.fileMatches,null);assert.match(view.message,/changed during search/);
+ current=target;view.path={set_value:()=>{},value:()=> 'session.ts'};view.finding=true;
+ view.loaded={target,path:'/work/a/old.ts',text:'original'};view.code={value:()=> 'unsaved draft'};
+ await view.openMatch({target},'session.ts',false,f.cx);
+ assert.equal(view.finding,true);assert.equal(view.code.value(),'unsaved draft');assert.match(view.message,/Save or discard/);
 });

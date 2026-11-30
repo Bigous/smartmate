@@ -16,6 +16,8 @@ export default class SmartMateTools extends View {
   contextKey = "";
   init(_props, cx) {
     this.path = InputState.new({ placeholder: "Relative file path, e.g. README.md" });
+    this.findQuery=InputState.new({placeholder:"Find files by name or relative path"});
+    this.findQuery.on("submit",(_e,cx)=>cx.spawn(taskCx=>this.findFiles(taskCx)));
     this.line = InputState.new({ placeholder: "Line" }); this.line.set_value("1");
     this.note = InputState.new({ placeholder: "Review note for the inspected revision" });
     try{
@@ -40,6 +42,7 @@ export default class SmartMateTools extends View {
         if (command === "save") await this.file("save", taskCx);
         if (command === "code") await this.openFile(taskCx);
         if (command === "health") await this.health(taskCx);
+        if(command==="find"){this.finding=true;this.findQuery.focus();taskCx.notify();}
         if(command==="focus"){
           const section=shared("smartmate.toolSection")??"edit";
           if(section==="edit")(this.code??this.path).focus();
@@ -122,6 +125,28 @@ export default class SmartMateTools extends View {
       }
       this.persistDraft();
       this.message = action === "read" ? "File loaded; save checks the source revision." : "File saved; previous content preserved in an edit backup.";
+    });
+  }
+  async findFiles(cx){
+    await this.operation(cx,async()=>{
+      const target=this.target(),query=this.findQuery.value();this.fileMatches=null;this.message="Searching Git files…";cx.notify();
+      const source=await readTextFile(appHome()+"/mods/smart-mate-tools/fileops.py");
+      if(!sameTarget(target,this.target()))throw new Error("Worker context changed before search.");
+      const result=await exec("python3",["-c",source,...argumentChunks(JSON.stringify({action:"search",root:target.folder,query}))],{on:target.machine,timeout:10000});
+      const data=JSON.parse(result.stdout||"{}");
+      if(result.code!==0||data.error)throw new Error(data.error??"File search failed");
+      if(!sameTarget(target,this.target())||data.root!==target.folder)throw new Error("Worker changed during search. Search again.");
+      this.fileMatches={target,...data};this.message=data.truncated?"Showing at most 100 matches from a bounded Git inventory. Narrow the search.":data.paths.length+" matching file(s).";
+    });
+  }
+  async openMatch(match,path,code,cx){
+    if(!sameTarget(match.target,this.target())){this.message="Search belongs to another worker. Search again.";cx.notify();return;}
+    if(!code){this.path.set_value(path);await this.file("read",cx);if(this.loaded?.path===match.target.folder+"/"+path)this.finding=false;return;}
+    await this.operation(cx,async()=>{
+      const target=this.target(),action=fileAction(target,target.folder+"/"+path);
+      const result=await exec("node",[appHome()+"/mods/smart-mate-tools/launch-code.mjs",action.command,...action.args],{timeout:15000});
+      if(result.code!==0)throw new Error("VS Code launcher failed");
+      this.rememberFile(target,target.folder+"/"+path);this.message="File launch requested in VS Code.";
     });
   }
   async gitRefresh(cx) {
@@ -223,8 +248,23 @@ export default class SmartMateTools extends View {
       .child(div().text_size(13).text_color(t.muted).child(title))
       .child(div().text_size(11).text_color(t.dim).child(body));
     let content;
-    if(section==="edit"){
+    if(section==="edit"&&this.finding){
+      const matches=this.fileMatches,valid=matches&&target&&sameTarget(matches.target,target);
       content=v_flex().flex_1().min_h(0).gap(8).px(12).py(10)
+        .child(button("find-back","← Back to editor",async cx=>{this.finding=false;cx.notify();}))
+        .child(field(this.findQuery))
+        .child(button("find-submit","Search files",cx=>this.findFiles(cx),true,!target))
+        .child(div().text_size(10).text_color(t.muted).whitespace_normal().child("Git-tracked and nonignored untracked files. Search stays inside the selected worktree; symlinks outside it are excluded."))
+        .child(v_flex().flex_1().min_h(0).gap(7).overflow_y_scrollbar()
+          .when(Boolean(valid),el=>el.children(matches.paths.map((path,index)=>v_flex().gap(4).p(6).bg(t.chrome).flex_none()
+            .child(div().text_size(11).whitespace_normal().child(path))
+            .child(h_flex().gap(5).flex_wrap()
+              .child(button("find-open-"+index,"Open here",cx=>this.openMatch(matches,path,false,cx)))
+              .child(button("find-code-"+index,"VS Code",cx=>this.openMatch(matches,path,true,cx)))))))
+          .when(Boolean(matches)&&!valid,el=>el.child(div().text_size(11).child("Worker changed. Search again."))));
+    }else if(section==="edit"){
+      content=v_flex().flex_1().min_h(0).gap(8).px(12).py(10)
+        .child(button("find-files","Find files…",async cx=>{this.finding=true;this.findQuery.focus();cx.notify();}))
         .child(div().text_size(10).text_color(t.muted).child("PATH IN WORKTREE"))
         .child(field(this.path))
         .when(Boolean(target),el=>el.child(v_flex().gap(4).max_h(130).overflow_y_scrollbar()

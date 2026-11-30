@@ -101,3 +101,5 @@ The layout, owned modules, [RECIPE.md](RECIPE.md) and native [preview.png](previ
 - Attention center combines current task decisions with recently inspected failed PR/validation checks and runbook jobs. Failure observations expire after 90 seconds and remain source/generation scoped; checks and job reads are on demand.
 
 - Favorites / Recent keeps pinned tasks and configured applications per machine/home/session. Editor keeps file favorites/recent paths per worktree/task. Lists are client-persistent and bounded; opening revalidates current targets, and application mappings still require preview verification.
+
+- Editor > Find files searches Git-tracked and nonignored untracked paths in the current worktree, with accent-insensitive terms and up to 100 results. Open here preserves unsaved drafts; VS Code uses the verified host/worktree. External symlinks and changed-worker results are refused.
