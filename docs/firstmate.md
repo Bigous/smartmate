@@ -45,6 +45,14 @@ release the hold to resume work. Changed lifecycle/question tokens are refused,
 and no uncertain outcome is retried automatically. Other worker decision events
 remain view-only. This preflight check precedes the upstream command's own lock;
 it is not a new atomic compare-and-swap contract with all external writers.
+
+The response opens its own panel page. Close question / Resume work are visibly
+marked outcome selectors, not submit buttons. A fixed footer shows the selected
+effect and the separate Send action; sending requires both nonblank text and an
+explicit outcome. Drafts persist per machine/home/task and survive a question
+re-read; each re-read clears the outcome choice. A confirmed answer clears its
+draft. Callback regression tests use a fake coordinator, while native lab frames
+verify both selector states with an empty answer and no real submission.
 Inbox captures requests with stable idempotency IDs and durable receipts.
 Catch-up compares observations to an explicitly reviewed local baseline.
 Ledger history and configured-home consolidation are now in the task workspace
