@@ -8,7 +8,7 @@ export async function firstmateAction(source,request,currentSource){
   const payload=JSON.stringify({...request,home:source.home}),chunks=[];
   let chunk="";for(const character of payload){chunk+=character;if(chunk.length>=4000){chunks.push(chunk);chunk="";}}
   if(chunk)chunks.push(chunk);
-  const result=await exec("python3",["-c",code,source.home,...chunks],{on:source.machine,timeout:22000});
+  const result=await exec("python3",["-c",code,source.home,...chunks],{on:source.machine,timeout:55000});
   if(result.code!==0)throw new Error("Action outcome unconfirmed; inspect Firstmate before retrying");
   const value=JSON.parse(result.stdout);
   if(!value.ok)throw new Error(value.error??"Firstmate action failed");

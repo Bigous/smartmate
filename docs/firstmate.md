@@ -21,9 +21,16 @@ but disabled. Copy ID/report path and open a recorded HTTPS PR are user-invoked
 client actions. Focus worker requires a fresh verified matching
 home/session/worktree/generation.
 
-Decisions and holds are view-only. Reply through Firstmate; the board does not
-send input, answer/release holds, enqueue requests, spawn, close or restart
-workers. Inbox, timeline and cross-home aggregation remain future increments.
+Formal captain holds can now be answered through the official command after a
+fresh question preview. Choose explicitly whether to close the question or
+release the hold to resume work. Changed lifecycle/question tokens are refused,
+and no uncertain outcome is retried automatically. Other worker decision events
+remain view-only. This preflight check precedes the upstream command's own lock;
+it is not a new atomic compare-and-swap contract with all external writers.
+Inbox captures requests with stable idempotency IDs and durable receipts.
+Catch-up compares observations to an explicitly reviewed local baseline.
+Timeline and cross-home aggregation remain future increments. Worker spawning,
+closing and restart are not performed by these controls.
 The upstream snapshot may collect secondmate summaries; this UI renders only
 the selected home's own backlog/tasks and discloses registered-home counts.
 
@@ -78,8 +85,9 @@ Native commands exercised filter/inspect/back rendering. Physical card clicks,
 scrolling, dependency navigation and PR opening remain manual acceptance items.
 The user approved the installed result and authorized a local commit; this
 general approval does not establish every individual acceptance scenario.
-No production SQL, coordination input, worker restart, Firstmate update or
-GitHub write was performed.
+No production SQL, active-coordinator test input, worker restart, Firstmate
+update or GitHub write was performed. Mutation tests use isolated temporary
+homes; real upstream Inbox replay and captain-hold close/release were exercised.
 
 ## Upstream contracts consulted
 

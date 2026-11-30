@@ -4,12 +4,36 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 spec=importlib.util.spec_from_file_location("actions",Path(__file__).resolve().parents[1]/"src/firstmate_actions.py")
 actions=importlib.util.module_from_spec(spec);spec.loader.exec_module(actions)
 
 
 class ActionTests(unittest.TestCase):
+    def test_decision_requires_current_hold_and_explicit_mode_then_records_exact_words(self):
+        with tempfile.TemporaryDirectory() as name:
+            home=Path(name);submitted=[]
+            row={"id":"question","structured":True,"title":"Question","hold_kind":"captain","hold_reason":"Choose A or B","state":"in_flight"}
+            def fake_run(h,script,args,body=None,timeout=15):
+                if script=="fm-fleet-snapshot.sh":return 0,json.dumps({"schema":"fm-fleet-snapshot.v1","fm_home":name,"backlog":{"records":[row]}}),""
+                if args[0]=="open":return (1,"","") if submitted else (0,"#4\n","")
+                if args[0]=="answer":
+                    submitted.append({"args":args,"text":Path(args[args.index("--decision-file")+1]).read_text()})
+                    return 0,"recorded", ""
+                raise AssertionError(args)
+            with patch.object(actions,"run",fake_run):
+                preview=actions.execute(home,{"home":name,"action":"decision_preview","task":"question"})["preview"]
+                self.assertEqual(preview["identity"],"#4")
+                base={"home":name,"action":"decision_answer","task":"question","token":preview["token"],"mode":"release","text":"Choose A. Resume the fictional work."}
+                for change in [{"token":"old"},{"mode":"unknown"},{"text":"reconcile"},{"text":"é"*4097}]:
+                    with self.assertRaises(ValueError):actions.execute(home,{**base,**change})
+                self.assertEqual(submitted,[])
+                result=actions.execute(home,base)
+                self.assertTrue(result["decision"]["recorded"])
+                self.assertIn("--release",submitted[0]["args"]);self.assertEqual(submitted[0]["text"],base["text"])
+                with self.assertRaises(ValueError):actions.execute(home,base)
+
     def test_invalid_request_never_executes_a_command(self):
         with tempfile.TemporaryDirectory() as name:
             home=Path(name)

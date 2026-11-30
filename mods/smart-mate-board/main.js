@@ -29,6 +29,8 @@ export default class SmartMateBoard extends View {
     this.search.on("change",(_event,cx)=>cx.notify());
     this.requestEditor=EditorState.new({language:"md",value:""});
     this.requestEditor.on("change",(_event,cx)=>{this.saveInboxDraft();cx.notify();});
+    this.decisionEditor=EditorState.new({language:"md",value:""});
+    this.decisionEditor.on("change",(_event,cx)=>cx.notify());
     if(checking())return;
     run("smart-mate-context.refresh");
     cx.spawn(async taskCx=>{for(;;){
@@ -37,6 +39,10 @@ export default class SmartMateBoard extends View {
       if(taskGroups.some(([id])=>id===command)){this.filter=command;this.selected=null;}
       if(command==="back"){this.selected=null;this.mode="tasks";}
       if(command==="catchup"){this.mode="catchup";this.selected=null;}
+      if(command==="preview-decision"){
+        const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===this.selected);
+        if(row?.holdKind==="captain")await this.previewDecision(row,taskCx);
+      }
       if(command==="inbox"){this.mode="inbox";this.selected=null;this.loadInbox(taskCx);}
       if(command==="inspect"){
         const board=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source());
@@ -115,6 +121,44 @@ export default class SmartMateBoard extends View {
       .child(div().text_size(10).text_color(t.muted).whitespace_normal().child("Observation differences, not a complete event history. Removed records do not imply completion."));
   }
 
+  async previewDecision(row,cx){
+    if(this.actionBusy)return;
+    const source=this.source();if(!source||!fleetFresh(shared("smartmate.fleetSnapshot"),source))return;
+    this.actionBusy=true;this.actionMessage="Re-reading the current captain hold…";this.decisionPreview=null;cx.notify();
+    try{const value=await firstmateAction(source,{action:"decision_preview",task:row.id},()=>this.source());
+      if(sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id){
+        this.decisionPreview={...value.preview,source:sourceIdentity(source)};this.decisionMode=null;this.decisionEditor.set_value("");this.actionMessage="Review this current question and choose how the task should continue.";
+      }
+    }catch(error){this.actionMessage=error.message;}finally{this.actionBusy=false;cx.notify();}
+  }
+  async answerDecision(cx){
+    if(this.actionBusy)return;
+    const source=this.source(),preview=this.decisionPreview;
+    if(!preview||preview.source!==sourceIdentity(source)||preview.task!==this.selected||!this.decisionMode)return;
+    this.actionBusy=true;this.actionMessage="Recording your answer through Firstmate…";cx.notify();
+    try{const value=await firstmateAction(source,{action:"decision_answer",task:preview.task,token:preview.token,mode:this.decisionMode,text:this.decisionEditor.value()},()=>this.source());
+      if(preview.source===sourceIdentity(this.source())){this.actionMessage=value.decision.recorded?"Answer recorded; task refreshed. Check the new task state.":"Outcome unconfirmed.";this.decisionPreview=null;run("smart-mate-context.refresh");}
+    }catch(error){this.actionMessage=error.message+" No automatic retry was performed.";this.decisionPreview=null;}
+    finally{this.actionBusy=false;cx.notify();}
+  }
+  decisionForm(row,config,t){
+    const preview=this.decisionPreview;
+    const active=preview?.task===row.id&&preview.source===sourceIdentity(config);
+    return v_flex().gap(7).min_w(0)
+      .child(this.button("decision-preview","Respond to captain hold",(_e,cx)=>cx.spawn(taskCx=>this.previewDecision(row,taskCx)),t)
+        .disabled(this.actionBusy||!fleetFresh(shared("smartmate.fleetSnapshot"),config)))
+      .when(active,el=>el
+        .child(div().text_size(11).whitespace_normal().child(preview.question))
+        .child(Editor.new(this.decisionEditor).h(110).flex_none().text_size(12))
+        .child(h_flex().gap(5).flex_wrap()
+          .child(this.button("decision-close","Close question",(_e,cx)=>{this.decisionMode="close";cx.notify();},t,this.decisionMode==="close"))
+          .child(this.button("decision-release","Resume work",(_e,cx)=>{this.decisionMode="release";cx.notify();},t,this.decisionMode==="release")))
+        .child(div().text_size(10).text_color(t.muted).whitespace_normal().child("Close marks the held task complete. Resume removes its hold without completing it. Your exact words will be recorded."))
+        .child(this.button("decision-confirm",`Confirm answer${this.decisionMode?" · "+this.decisionMode:""}`,(_e,cx)=>cx.spawn(taskCx=>this.answerDecision(taskCx)),t)
+          .disabled(this.actionBusy||!this.decisionMode||!this.decisionEditor.value().trim())))
+      .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(this.actionMessage));
+  }
+
   button(id,label,action,t,active=false) {
     return h_flex().id(id).h(28).px(8).gap(5).flex_none().items_center().rounded(4)
       .bg(active?t.selected:t.chrome).text_size(11).text_color(active?t.accent:t.muted)
@@ -154,13 +198,14 @@ export default class SmartMateBoard extends View {
         .when(Boolean(row.stateDetail),el=>el.child(field("Detail",row.stateDetail)))
         .when(Boolean(row.backlogState),el=>el.child(field("Backlog",row.backlogState.replaceAll("_"," "))))
         .when(Boolean(row.completion),el=>el.child(div().text_size(11).text_color(t.muted).whitespace_normal().child(row.completion)))))
-      .when(Boolean(row.holdReason||row.decisions?.length),el=>el.child(section("DECISIONS / HOLDS · VIEW ONLY",v_flex().gap(8)
+      .when(Boolean(row.holdReason||row.decisions?.length),el=>el.child(section("DECISIONS / HOLDS",v_flex().gap(8)
         .when(Boolean(row.holdReason),content=>content.child(field("Recorded question / reason (up to 8,000 characters)",row.holdReason)))
         .when(Boolean(row.holdKind),content=>content.child(field("Hold kind",row.holdKind)))
         .when(Boolean(row.holdBucket),content=>content.child(field("Hold classification",holdLabels[row.holdBucket]??row.holdBucket)))
         .when(Boolean(row.holdUntil),content=>content.child(field("Deferred until",row.holdUntil)))
         .children((row.decisions??[]).map(decision=>field(decision.key||decision.verb||"Open decision",decision.summary||"No question text recorded")))
-        .child(div().text_size(10).text_color(t.muted).whitespace_normal().child("Reply through Firstmate. This panel does not resolve or release holds.")))))
+        .when(row.holdKind==="captain"&&row.group!=="completed",content=>content.child(this.decisionForm(row,config,t)))
+        .when(row.holdKind!=="captain",content=>content.child(div().text_size(10).text_color(t.muted).whitespace_normal().child("Worker decision events are view-only here. Respond through Firstmate."))))))
       .when(Boolean(row.dependencies?.length),el=>el.child(section("DEPENDENCIES",v_flex().gap(6)
         .children(row.dependencies.map(id=>{
           const dependency=board.rows.find(item=>item.id===id);
