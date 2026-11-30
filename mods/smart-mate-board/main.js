@@ -1,7 +1,7 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Editor, EditorState } from "gpui-base";
 import { props, theme, run, shared, setShared, nextCommand, checking, spaces, focused, openOverlay } from "herdr";
-import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity, reviewBaseline, catchupChanges } from "./model.js";
+import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity, reviewBaseline, catchupChanges, consolidatedHomes } from "./model.js";
 import { firstmateAction } from "./operations.js";
 
 const labels = { working:"Working", parked:"Validation gate", paused:"Paused", done:"Done reported",
@@ -23,7 +23,7 @@ export default class SmartMateBoard extends View {
 
   source() {
     const machine=spaces().find(item=>item.id===focused()?.space)?.machine;
-    return taskSource(props()??{},machine);
+    return taskSource(props()??{},machine,shared("smartmate.activeTaskHomes")??{});
   }
 
   init(_props,cx) {
@@ -41,6 +41,7 @@ export default class SmartMateBoard extends View {
       if(taskGroups.some(([id])=>id===command)){this.filter=command;this.selected=null;}
       if(command==="back"){this.selected=null;this.mode="tasks";}
       if(command==="catchup"){this.mode="catchup";this.selected=null;}
+      if(command==="homes"){this.mode="homes";this.selected=null;}
       if(command==="preview-decision"){
         const row=taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.find(row=>row.id===this.selected);
         if(row?.holdKind==="captain")await this.previewDecision(row,taskCx);
@@ -59,6 +60,28 @@ export default class SmartMateBoard extends View {
   }
 
   draftKey(){return "inbox-draft:"+sourceIdentity(this.source());}
+  homesView(t){
+    const machine=spaces().find(space=>space.id===focused()?.space)?.machine;
+    const homes=consolidatedHomes(shared("smartmate.fleetSnapshots"),props()??{},machine,shared("smartmate.snapshot"));
+    return v_flex().px(12).pb(12).gap(10).flex_1().min_h(0).overflow_y_scrollbar()
+      .child(this.button("homes-back","← Back to selected home",(_e,cx)=>{this.mode="tasks";cx.notify();},t))
+      .child(div().text_size(14).font_semibold().child("All configured homes"))
+      .children(homes.map(({source,fresh,error,rows,warnings},index)=>v_flex().p(10).gap(6).rounded(5).bg(t.chrome).flex_none()
+        .child(div().text_size(12).font_semibold().tooltip(source.home).child(source.label??source.home.split("/").pop()))
+        .child(div().text_size(10).text_color(fresh?t.muted:t.blocked).whitespace_normal().child(`${source.machine} · ${fresh?"fresh":"stale / unavailable"} · ${rows.length} tasks${error?" · "+error:""}`))
+        .child(this.button("home-open-"+index,"Open this home",()=>this.openHome(source),t))
+        .when(warnings.length>0,el=>el.child(div().text_size(10).text_color(t.muted).whitespace_normal().child(warnings.join(" "))))
+        .children(filterTasks(rows,this.search.value()).filter(row=>row.group!=="completed").map((row,i)=>
+          v_flex().id(`home-task-${index}-${i}`).gap(3).py(5).min_w(0).flex_none().cursor_pointer().tooltip(row.title)
+            .on_click(()=>this.openHome(source,row.id))
+            .child(div().text_size(11).truncate().child(row.title))
+            .child(div().text_size(10).text_color(t.muted).child(row.group.replaceAll("_"," ")))))));
+  }
+  openHome(source,id){
+    setShared("smartmate.activeTaskHomes",{...(shared("smartmate.activeTaskHomes")??{}),[source.machine]:source.home});
+    if(id)setShared("smartmate.taskOpenRequest",{source:sourceIdentity(source),id});
+    this.mode="tasks";run("smart-mate-context.refresh");
+  }
   saveInboxDraft(){if(this.source())localStorage.setItem(this.draftKey(),JSON.stringify({text:this.requestEditor.value(),attempt:this.inboxAttempt??null}));}
   async loadInbox(cx){
     if(this.actionBusy)return;
@@ -271,6 +294,8 @@ export default class SmartMateBoard extends View {
     if(key!==this.sourceKey){this.sourceKey=key;this.selected=null;this.filter="attention";this.search.set_value("");this.mode="tasks";this.inbox=null;this.actionMessage="";this.decisionMessage="";this.reviewMessage="";this.decisionPreview=null;this.inboxAttempt=null;
       try{const draft=JSON.parse(localStorage.getItem(this.draftKey())??"null");this.inboxAttempt=draft?.attempt??null;this.requestEditor.set_value(draft?.text??"");}catch{this.requestEditor.set_value("");}}
     const board=taskBoard(fleet,runtime,config),fresh=fleetFresh(fleet,config);
+    const open=shared("smartmate.taskOpenRequest");
+    if(open?.source===sourceIdentity(config)&&board.rows.some(row=>row.id===open.id)){this.selected=open.id;setShared("smartmate.taskOpenRequest",null);}
     const sourceMatches=Boolean(config&&fleet?.machine===config.machine&&fleet.home===config.home);
     const reading=Boolean(config&&shared("smartmate.fleetReading")===key);
     const selected=board.rows.find(row=>row.id===this.selected);
@@ -298,6 +323,8 @@ export default class SmartMateBoard extends View {
         .gap(5).flex_wrap()
         .child(this.button("smartmate-new-request","Inbox / New request",(_e,cx)=>{this.mode="inbox";cx.spawn(taskCx=>this.loadInbox(taskCx));cx.notify();},t))
         .child(this.button("smartmate-catchup",`Since last review (${changes.length})`,(_e,cx)=>{this.mode="catchup";cx.notify();},t))))
+      .when(Boolean(config)&&this.mode==="tasks"&&!selected,el=>el.child(h_flex().px(12).pb(7)
+        .child(this.button("smartmate-all-homes","All homes / secondmates",(_e,cx)=>{this.mode="homes";cx.notify();},t))))
       .when(Boolean(config)&&(!fresh||reading),el=>el.child(div().mx(12).mb(8).p(8).rounded(4).bg(t.chrome)
         .text_size(10.5).text_color(t.muted).whitespace_normal()
         .child(reading?"Refreshing official backlog… Last observation remains visible."
@@ -315,6 +342,7 @@ export default class SmartMateBoard extends View {
       .when(Boolean(selected),el=>el.child(this.detail(selected,board,config,t)))
       .when(this.mode==="inbox",el=>el.child(this.inboxView(t)))
       .when(this.mode==="catchup",el=>el.child(this.catchupView(board,config,fresh,t)))
+      .when(this.mode==="homes",el=>el.child(this.homesView(t)))
       .when(!selected&&this.mode==="tasks",el=>el.child(v_flex().id("smartmate-task-list").px(12).pb(10).gap(6).flex_1().min_h(0).overflow_y_scrollbar()
         .children(visible.map(row=>v_flex().id("task-"+row.id).p(10).gap(6).flex_none().rounded(5).border_1().border_color(t.border).bg(t.chrome)
           .hover(item=>item.bg(t.hover)).cursor_pointer().accessibility_label("Task details: "+row.title)

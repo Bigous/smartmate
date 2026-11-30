@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks } from "../mods/smart-mate-board/model.js";
 import { attentionSummary, sourceIdentity } from "../src/tasks.js";
 import { reviewBaseline, catchupChanges } from "../src/tasks.js";
+import { taskSource, taskSources, consolidatedHomes } from "../src/tasks.js";
 
 const config={machine:"dev",home:"/srv/fm",session:"default"};
 const task=(id,state="working")=>({id,backend:"hc",spawn_gen:"generation-a",current_state:{state,source:"run-step"},
@@ -42,6 +43,19 @@ test("catch-up persists an explicit baseline and never mistakes omitted records 
   assert.deepEqual(changes.map(change=>change.kind),["Recorded complete","New task","No longer in inventory"]);
   assert.equal(catchupChanges({...latest,warnings:["limited"]},baseline).some(change=>change.removed),false);
   assert.deepEqual(catchupChanges(board,baseline),[]);assert.deepEqual(catchupChanges(board,null),[]);
+});
+
+test("consolidated homes keep equal task IDs and home selection isolated",()=>{
+  const other={...config,home:"/srv/second",label:"Secondmate"},settings={firstmate:config,firstmateHomes:[other,config]};
+  assert.equal(taskSources(settings,"dev").length,2);
+  assert.equal(taskSource(settings,"dev",{dev:other.home}).home,other.home);
+  assert.equal(taskSource(settings,"unknown"),null);
+  const first=snapshot([record("same")],[task("same")]);
+  const second={...snapshot([record("same","done")]),home:other.home};second.fleet.fm_home=other.home;
+  const homes=consolidatedHomes({[sourceIdentity(config)]:first,[sourceIdentity(other)]:second},settings,"dev",null,1001);
+  assert.equal(homes.length,2);assert.notEqual(homes[0].rows[0].key,homes[1].rows[0].key);
+  assert.equal(homes[1].rows[0].origin.home,other.home);assert.equal(homes[1].rows[0].group,"completed");
+  assert.equal(homes[0].fresh,true);assert.equal(consolidatedHomes({},settings,"dev",null,1001)[1].fresh,false);
 });
 
 test("official backlog separates live decisions, deferred holds, blocked dependencies and completed records",()=>{

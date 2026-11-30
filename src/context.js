@@ -16,7 +16,7 @@ export function resolveTarget({ focus, spaces, panes, machines, terminals = [], 
   let taskId = null;
   let home = null;
   if (taskLabel) {
-    const source = [config.firstmate, ...(config.firstmateHomes ?? [])].find(item => item?.machine === space.machine);
+    const source = [config.firstmate, ...(config.firstmateHomes ?? [])].find(item => item?.machine === space.machine&&item.home===snapshot?.home);
     if (!source || source.machine !== space.machine || snapshot?.machine !== source.machine
         || snapshot.home !== source.home || snapshot.error || !snapshot.receivedAt
         || Date.now() - snapshot.receivedAt < 0 || Date.now() - snapshot.receivedAt >= 20000) {

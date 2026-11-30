@@ -1,7 +1,14 @@
-export function taskSource(config, machine) {
+export function taskSources(config,machine){
+  const seen=new Set();
+  return [config.firstmate,...(config.firstmateHomes??[])].filter(source=>{
+    if(!machine||source?.machine!==machine||!source.home?.startsWith("/"))return false;
+    const key=sourceIdentity(source);if(seen.has(key))return false;seen.add(key);return true;
+  });
+}
+export function taskSource(config, machine, selection={}) {
   if (!machine) return null;
-  return [config.firstmate, ...(config.firstmateHomes ?? [])]
-    .find(source => source?.machine === machine) ?? null;
+  const sources=taskSources(config,machine);
+  return sources.find(source=>source.home===selection[machine])??sources[0]??null;
 }
 
 export function needsAttention(task, config) {
@@ -147,4 +154,12 @@ export function catchupChanges(board,baseline) {
   }
   if(board.official&&!board.warnings.length)for(const row of before.values())if(!now.has(row.id))changes.push({id:row.id,title:row.title,kind:"No longer in inventory",removed:true});
   return changes;
+}
+
+export function consolidatedHomes(cache,config,machine,runtime,now=Date.now()){
+  return taskSources(config,machine).map(source=>{
+    const snapshot=cache?.[sourceIdentity(source)],board=taskBoard(snapshot,runtime,source);
+    return {source,fresh:fleetFresh(snapshot,source,now),error:snapshot?.error,
+      rows:board.rows.map(row=>({...row,key:JSON.stringify([source.machine,source.home,row.id]),origin:source})),warnings:board.warnings};
+  });
 }

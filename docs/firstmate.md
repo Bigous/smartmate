@@ -2,6 +2,15 @@
 
 ## Available behavior
 
+All homes / secondmates combines explicitly configured homes on the selected
+machine using separate cached snapshots and staggered polling. Same-machine
+entries in firstmateHomes are supported. Labels, freshness and counts remain
+per home; equal task IDs use namespaced view keys. Opening a home/task updates
+the active-home selection before any action or worker identity read. Additional
+remote homes require explicit executor mappings; unreadable sources are never
+silently replaced. The daily primary and PHX homes were discovered live and
+configured without changing their processes or previous default selection.
+
 All six workflow follow-ups are implemented: task search/projects, attention
 badges, durable Inbox, catch-up baselines, captain-hold answers and on-demand
 PR/validation evidence. Each increment has tests, a README update and its own

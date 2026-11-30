@@ -54,7 +54,7 @@ export default class SmartMateChrome extends View {
     if(tool)setShared("smartmate.toolSection",id);
     if(id==="tasks"){
       const machine=spaces().find(item=>item.id===focused()?.space)?.machine;
-      const source=taskSource(props()??{},machine),seen=shared("smartmate.attentionSeen")??{};
+      const source=taskSource(props()??{},machine,shared("smartmate.activeTaskHomes")??{}),seen=shared("smartmate.attentionSeen")??{};
       const summary=attentionSummary(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),source,seen);
       if(summary.fresh)setShared("smartmate.attentionSeen",{...seen,[sourceIdentity(source)]:{keys:summary.keys,at:Date.now()}});
     }
@@ -68,7 +68,7 @@ export default class SmartMateChrome extends View {
     if(this.activeTab!==tabs[active]?.id){this.activeTab=tabs[active]?.id;if(active>=0)this.scroll.scroll_to_item(active);}
     const selected=panel?.hidden?null:body?.active==="tools"?(shared("smartmate.toolSection")??"edit"):body?.active;
     const compact=this.width<1400, w=window();
-    const source=taskSource(props()??{},space?.machine);
+    const source=taskSource(props()??{},space?.machine,shared("smartmate.activeTaskHomes")??{});
     const attention=attentionSummary(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),source,shared("smartmate.attentionSeen")??{});
     const stop=(_event,cx)=>cx.stop_propagation();
     const lightsPadding=w?.platform==="macos"&&!w.fullscreen?76/settings().zoom:0;

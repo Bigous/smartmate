@@ -74,3 +74,4 @@ Primary references: [Herdr](https://herdr.dev/), [Firstmate](https://github.com/
 - Task details can refresh the recorded GitHub PR, review state, checks and Firstmate validation evidence on demand. Live and recorded revisions are shown separately; unknown checks and missing task revisions are explicit. Reads never publish reviews or merge PRs.
 
 - Files right-click now includes Open in VSCode for the clicked file or folder, preserving its local/SSH execution host and rejecting workspace changes.
+- All homes / secondmates consolidates the explicitly configured homes on the selected machine. Each task retains its origin; opening it switches to that home before any action. Freshness and unavailable homes are shown independently.

@@ -2,7 +2,7 @@ import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { focused, spaces, panes, machines, props, theme, exec, checking, nextCommand, shared, terminals, setShared, appHome, readTextFile, window } from "herdr";
 import { resolveTarget, sameTarget } from "./target.js";
-import { sourceIdentity, taskBoard, reviewBaseline } from "./tasks.js";
+import { sourceIdentity, taskBoard, reviewBaseline, taskSource, taskSources } from "./tasks.js";
 
 function currentTarget() {
   return resolveTarget({ focus: focused(), spaces: spaces(), panes: panes(), machines: machines(),
@@ -18,18 +18,24 @@ export default class SmartMateContext extends View {
   fleetLoading=false;
   nextFleetRead=0;
   fleetSourceKey="";
+  fleetDue={};
+  selectedFleetKey="";
 
   source(){const config=props()??{}, machine=spaces().find(item=>item.id===focused()?.space)?.machine;
-    return machine?[config.firstmate,...(config.firstmateHomes??[])].find(item=>item?.machine===machine):null;}
+    return taskSource(config,machine,shared("smartmate.activeTaskHomes")??{});}
 
   refreshFleet(cx){
-    const config=this.source();if(!config||this.fleetLoading)return;
+    const selected=this.source();if(!selected||this.fleetLoading)return;
+    const sources=taskSources(props()??{},selected.machine).sort((a,b)=>Number(b.home===selected.home)-Number(a.home===selected.home));
+    const config=sources.find(source=>(this.fleetDue[sourceIdentity(source)]??0)<=Date.now());if(!config)return;
+    this.fleetDue[sourceIdentity(config)]=Date.now()+60000;
     const key=`${config.machine}:${config.home}`;
     this.fleetSourceKey=key;this.nextFleetRead=Date.now()+60000;
     if(machines().find(item=>item.name===config.machine)?.layout!=="ready"){
-      const previous=shared("smartmate.fleetSnapshot");
-      setShared("smartmate.fleetSnapshot",{...(previous?.machine===config.machine&&previous.home===config.home?previous:{}),
-        machine:config.machine,home:config.home,error:"Executor disconnected"});return;
+      const cache=shared("smartmate.fleetSnapshots")??{};
+      const failed={...(cache[sourceIdentity(config)]??{}),machine:config.machine,home:config.home,error:"Executor disconnected"};
+      setShared("smartmate.fleetSnapshots",{...cache,[sourceIdentity(config)]:failed});
+      if(config.home===selected.home)setShared("smartmate.fleetSnapshot",failed);return;
     }
     this.fleetLoading=true;setShared("smartmate.fleetReading",key);
     cx.spawn(async taskCx=>{
@@ -43,16 +49,17 @@ export default class SmartMateContext extends View {
         if(value.error)throw new Error(value.error);
         if(value.fleet?.schema!=="fm-fleet-snapshot.v1"||value.fleet.fm_home!==config.home
           ||!Array.isArray(value.fleet.tasks)||!Array.isArray(value.fleet.backlog?.records))throw new Error("Unexpected fleet schema");
-        const current=this.source();if(current?.machine!==config.machine||current.home!==config.home)return;
         const snapshot={...value,machine:config.machine,receivedAt:Date.now()};
-        setShared("smartmate.fleetSnapshot",snapshot);
+        setShared("smartmate.fleetSnapshots",{...(shared("smartmate.fleetSnapshots")??{}),[sourceIdentity(config)]:snapshot});
+        const current=this.source();
+        if(current?.machine===config.machine&&current.home===config.home)setShared("smartmate.fleetSnapshot",snapshot);
         const baselines=shared("smartmate.reviewBaselines")??{},identity=sourceIdentity(config);
         if(!baselines[identity])setShared("smartmate.reviewBaselines",{...baselines,[identity]:reviewBaseline(taskBoard(snapshot,shared("smartmate.snapshot"),config))});
-      }catch(error){const current=this.source();if(current?.machine===config.machine&&current.home===config.home){
-        const previous=shared("smartmate.fleetSnapshot");
-        setShared("smartmate.fleetSnapshot",{...(previous?.machine===config.machine&&previous.home===config.home?previous:{}),
-          machine:config.machine,home:config.home,error:error.message});
-      }}finally{this.fleetLoading=false;setShared("smartmate.fleetReading",null);taskCx.notify();}
+      }catch(error){const current=this.source(),cache=shared("smartmate.fleetSnapshots")??{};
+        const failed={...(cache[sourceIdentity(config)]??{}),machine:config.machine,home:config.home,error:error.message};
+        setShared("smartmate.fleetSnapshots",{...cache,[sourceIdentity(config)]:failed});
+        if(current?.machine===config.machine&&current.home===config.home)setShared("smartmate.fleetSnapshot",failed);
+      }finally{this.fleetLoading=false;setShared("smartmate.fleetReading",null);taskCx.notify();}
     });
   }
 
@@ -87,13 +94,15 @@ export default class SmartMateContext extends View {
     this.refreshFleet(cx);
     cx.timer.every(1000,timerCx=>{
       const source=this.source(),key=`${source?.machine}:${source?.home}`;
+      if(key!==this.selectedFleetKey){this.selectedFleetKey=key;const cached=(shared("smartmate.fleetSnapshots")??{})[sourceIdentity(source)];
+        setShared("smartmate.fleetSnapshot",cached??null);}
       if(window()?.visible!==false&&(key!==this.sourceKey||Date.now()>=this.nextRead))this.refresh(timerCx);
-      if(window()?.visible!==false&&(key!==this.fleetSourceKey||Date.now()>=this.nextFleetRead))this.refreshFleet(timerCx);
+      if(window()?.visible!==false&&source&&taskSources(props()??{},source.machine).some(item=>Date.now()>=(this.fleetDue[sourceIdentity(item)]??0)))this.refreshFleet(timerCx);
     });
     cx.spawn(async taskCx => {
       for (;;) {
         const command = await nextCommand();
-        if(command==="refresh"){this.refresh(taskCx);this.refreshFleet(taskCx);}
+        if(command==="refresh"){this.fleetDue={};this.refresh(taskCx);this.refreshFleet(taskCx);}
         if (command === "open") {
           const displayed=shared("smartmate.editorRequest");setShared("smartmate.editorRequest",null);
           try { await this.open(displayed??currentTarget(), taskCx); }

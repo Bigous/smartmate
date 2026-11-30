@@ -195,3 +195,5 @@ PR/validation evidence is implemented: a fresh official snapshot binds task/gene
 
 ## Additional five-increment request
 The user authorized consolidated homes, task history, task artifacts, real worktree runbooks and application previews, with one commit each. They additionally requested Files > Open in VSCode, implemented as a separate tested increment. Current topology discovery found an active primary home and an active secondmate home on the same executor; the prior daily source was the secondmate. Preserve both, without worker migration/restart.
+
+Consolidated homes is implemented with explicit same-machine source selection, per-home snapshot caches and staggered bounded polling. Daily configuration now labels the existing PHX secondmate and adds the live-discovered registered primary home; it preserves the previous default. Equal task IDs remain isolated and no worker/session was changed. Twenty Node tests and changed-module checks passed.
