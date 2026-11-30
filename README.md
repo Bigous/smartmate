@@ -1,5 +1,7 @@
 # SmartMate (`smart-mate`)
 
+[Public GitHub repository](https://github.com/Bigous/smartmate)
+
 A visual workspace for developing and improving **SmartComex.io**, bringing Herdr, Firstmate, VS Code, DBX, and the Craft applications into a workflow accessible from Windows, macOS, and Ubuntu.
 
 The project provides an independently composed workspace with direct access to each task's code, database work, pull requests, and artifacts. This repository owns the layout and its toolbar/controller, while reusing selected native Herdr navigation modules. Grand Fleet is a design reference, not a fork or runtime dependency.

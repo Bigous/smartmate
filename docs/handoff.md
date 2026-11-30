@@ -21,8 +21,11 @@ tenant or test-PR publication destination was selected; do not infer those targe
 ## Current implementation
 
 On 2026-11-30 the user authorized committing the unified Artifacts/preview
-correction and publishing the existing history as the public GitHub repository
-Bigous/smartmate. The local folder and technical module IDs remain smart-mate.
+correction and publishing the existing history. The public repository was
+created and pushed: https://github.com/Bigous/smartmate. GitHub visibility was
+verified PUBLIC and the pushed commit matched the local HEAD. The default
+branch is master and origin/master is its upstream. The local folder and
+technical module IDs remain smart-mate.
 The publication checkpoint passed 33 Node tests, local-link/whitespace checks,
 and credential-pattern/private-path scans of the candidate files and Git history.
 Private configuration and .local evidence stay excluded. No license or release
@@ -192,8 +195,9 @@ subsequent implementation, generated module copies, original assets and
 validation documentation. `npm test` rebuilt the owned copies and passed all
 11 tests on Windows on that date. Earlier remote/native/GUI observations above
 were not rerun for this checkpoint. Private configuration and .local evidence
-remain ignored. No remote, push, release or license was created. Recheck actual
-Git status and the latest commit when resuming.
+remain ignored. The publication record above supersedes the earlier checkpoints'
+no-remote/no-push state. No release or license was created. Recheck actual Git
+status and the latest commit when resuming.
 
 Next: manual interaction in the populated lab; macOS/Ubuntu client acceptance;
 a selected test PR/review fixture; real account/home ownership; task-specific
