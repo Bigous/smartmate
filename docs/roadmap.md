@@ -43,6 +43,12 @@ installed beside it with explicit opt-in. Core/hc and Desktop are the target
 
 ## P2 — Visuals and board
 
+The 2026-11-30 D015 revision replaces the decorative sidebar with individually
+composed native machine/workspace and agent modules plus Settings/Add machine.
+The owned controller now occupies the custom title row, keeping one row above
+the terminal. Tasks has Pending/All filters and selected-machine scope. Assets
+below describe historical implementation, not the current navigation design.
+
 - [x] Create original pixel-art ships/crew, native activity/ambient animation and a local motion toggle. Final art direction remains open.
 - [x] Implement owned native fleet/board components against the installed APIs, with no Grand Fleet code or assets.
 - [x] Implement one compact owned tab/panel controller, combining task/code/review/data/artifact actions beside Files/Changes and VS Code.

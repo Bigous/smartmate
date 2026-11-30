@@ -2,6 +2,13 @@
 
 ## Confirmed direction
 
+The 2026-11-30 D015 revision prioritizes operational context over decoration.
+Use machine-grouped native workspaces with Git context, global agents grouped
+by status, persistent Settings/Add machine and an owned integrated title row.
+The harbor and large pixel-art rows below are historical, with sources retained
+for optional future use. Current evidence and pending Windows interaction checks
+are in [UX review](ux-review.md).
+
 Build an original visual layout in this repository, inspired by Grand Fleet's way of representing workspaces as fleets and agents as characters. The implementation belongs here and must not require a Grand Fleet fork, installation, generated module, release, or upstream contribution.
 
 Use Herdr's supported APIs for actual sessions, focus, navigation, and agent status. Preserve native terminal behavior and the persistent remote workflow. The visual layer presents work; Firstmate continues to coordinate it.

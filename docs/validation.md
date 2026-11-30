@@ -2,6 +2,15 @@
 
 ## Current status
 
+The 2026-11-30 D015 revision passed 11 Windows Node groups and changed-module
+native checks, with inspected maximized/restored lab and daily captures. It
+restores machine/workspace context, global agent status and footer controls,
+and integrates actions into a custom title row. Source matching and Pending/All
+task behavior are covered by model/layout checks. Daily shipped files and
+workspace/tab/pane selection were preserved. See [current UX evidence](ux-review.md).
+Header pointer behavior, Windows Snap, small-viewport and other-client acceptance
+remain pending; historical pixel-art review does not validate this new revision.
+
 The [execution report](execution-report.md) and [UX review](ux-review.md) record
 current coverage. Eleven test groups passed on Windows/Debian; all five native
 modules passed checks. Physical 1280×800 and reduced-motion captures were also
@@ -16,6 +25,25 @@ unit tests alone must never be substituted for functional acceptance.
 For documentation, check relative links, file integrity, status consistency, and `git diff --check` (including an equivalent whitespace check for new files that are still untracked).
 
 ## Functional criteria
+
+### User session — 2026-11-30
+
+The user reported real Firstmate tasks visible in Tasks, working VS Code
+opening, and successful interface checks in the daily SmartMate layout. This
+is user-reported manual evidence, without a new independent screen-by-screen
+record. It does not establish exact cursor positioning, full keyboard/theme
+coverage, editing conflicts, or cross-platform acceptance. Tasks also showed
+held tasks without active agents; the user found active-task duplication with
+Crew less useful.
+
+The subsequent owned Files context menu passed native checks in both the
+checkout and installed daily home, path checks for Linux/Windows/UNC and
+Unicode/spaces, and the existing 11 Node tests. The daily app reported no
+errors after installation. Manual right-click, keyboard popup navigation and
+clipboard paste verification remain pending. Verify both copy actions on a
+nested file and folder, including a non-previewed entry; the copied value must
+refer to that clicked entry. Repeat on another workspace and a filename with
+spaces/accents. Relative means the displayed tree root; full means its host path.
 
 | ID | Scenario | Required observed result |
 | --- | --- | --- |

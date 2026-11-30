@@ -1,7 +1,7 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, focused, machines, terminals, shared, props, theme, run, layout,
-  openOverlay, checking, nextCommand, setShared, setWindowTitle } from "herdr";
+  openOverlay, checking, nextCommand, setShared, setWindowTitle, window, settings } from "herdr";
 import { resolveTarget } from "./target.js";
 
 function find(node,id) { if(!node)return null;if(node.id===id)return node;for(const child of node.children??[]){const result=find(child,id);if(result)return result;} }
@@ -34,8 +34,9 @@ export default class SmartMateChrome extends View {
   responsive(){
     const root=layout(),panel=find(root,"panel"),sidebar=find(root,"sidebar");
     if(!panel||panel.hidden||this.manualSidebar)return;
-    if(this.width<720&&!sidebar?.hidden){this.sidebarState(true,false);run("layout.hide",{id:"sidebar"});}
-    else if(this.width>1100&&sidebar?.hidden&&this.autoCollapsed){this.sidebarState(false,false);run("layout.show",{id:"sidebar"});}
+    const available=this.width-(sidebar?.size?.px??268);
+    if(available<720&&!sidebar?.hidden){this.sidebarState(true,false);run("layout.hide",{id:"sidebar"});}
+    else if(available>1100&&sidebar?.hidden&&this.autoCollapsed){this.sidebarState(false,false);run("layout.show",{id:"sidebar"});}
   }
   toggle(id) {
     const root=layout(), panel=find(root,"panel"), body=find(root,"panel-body");
@@ -48,7 +49,7 @@ export default class SmartMateChrome extends View {
       return;
     }
     if(panel?.hidden)this.sidebarState(this.autoCollapsed,false);
-    if(this.width<720&&!this.manualSidebar&&!find(root,"sidebar")?.hidden){this.sidebarState(true,false);run("layout.hide",{id:"sidebar"});}
+    if(this.width-(find(root,"sidebar")?.size?.px??268)<720&&!this.manualSidebar&&!find(root,"sidebar")?.hidden){this.sidebarState(true,false);run("layout.hide",{id:"sidebar"});}
     if(tool)setShared("smartmate.toolSection",id);
     run("layout.select",{stack:"panel-body",child:tool?"tools":id});
     run("layout.show",{id:"panel"});
@@ -59,30 +60,38 @@ export default class SmartMateChrome extends View {
     const active=tabs.findIndex(tab=>tab.active);
     if(this.activeTab!==tabs[active]?.id){this.activeTab=tabs[active]?.id;if(active>=0)this.scroll.scroll_to_item(active);}
     const selected=panel?.hidden?null:body?.active==="tools"?(shared("smartmate.toolSection")??"edit"):body?.active;
-    const compact=this.width<1020;
+    const compact=this.width<1400, w=window();
+    const stop=(_event,cx)=>cx.stop_propagation();
+    const lightsPadding=w?.platform==="macos"&&!w.fullscreen?76/settings().zoom:0;
     let target;
     try{target=resolveTarget({focus:focused(),spaces:spaces(),panes:panes(),machines:machines(),terminals:terminals(),snapshot:shared("smartmate.snapshot")},props()??{});}catch{}
     const action=(id,label,icon,callback,on=false,iconOnly=false)=>h_flex().id(id).h(28).px(compact||iconOnly?6:8).gap(5).flex_none().items_center().rounded(5)
       .bg(on?t.selected:t.chrome).text_color(on?t.foreground:t.muted).text_size(11.5)
       .hover(el=>el.bg(t.hover).text_color(t.foreground)).tooltip(label).accessibility_label(label)
-      .on_click(callback).child(svg(`mods/smart-mate-chrome/${icon}.svg`).size(14))
+      .on_mouse_down("left",stop).on_click(callback).child(svg(`mods/smart-mate-chrome/${icon}.svg`).size(14))
       .when(!compact&&!iconOnly,el=>el.child(label));
-    return h_flex().id("smartmate-toolbar").size_full().min_w(0).px(8).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
+    const windowButton=(id,label,icon,command)=>h_flex().id(id).w(38).h_full().flex_none().items_center().justify_center()
+      .text_color(t.muted).hover(el=>el.bg(id==="smartmate-window-close"?t.ansi1:t.hover).text_color(t.foreground))
+      .tooltip(label).accessibility_label(label).on_mouse_down("left",stop).on_click(()=>run(command))
+      .child(svg(`mods/smart-mate-chrome/${icon}.svg`).size(16));
+    return h_flex().id("smartmate-toolbar").size_full().min_w(0).pl(8+lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_size_change((size,cx)=>{const width=Math.round(size.width);if(this.width!==width){this.width=width;this.responsive();cx.notify();}})
       .child(action("smartmate-sidebar","Toggle sidebar","sidebar",()=>this.sidebar(),false,true))
+      .when(this.width>820,el=>el.child(div().px(6).mr(8).text_size(13).font_semibold().text_color(t.foreground).child("SmartMate")))
+      .child(action("smartmate-search","Find workspace or agent","search",()=>run("mod.open",{name:"picker"}),false,true))
       .child(h_flex().id("smartmate-tab-scroll").flex_1().min_w(0).h_full().gap(4).items_center().overflow_x_scrollbar().track_scroll(this.scroll)
         .on_size_change((_size,cx)=>{if(active>=0){this.scroll.scroll_to_item(active);cx.notify();}})
         .children(tabs.map(tab=>h_flex().id(`smartmate-tab-${tab.id}`).h(28).px(9).gap(7).items_center().rounded(5).flex_none()
           .bg(tab.active?t.surface:t.chrome).border_b(tab.active?2:0).border_color(t.accent).text_color(tab.active?t.foreground:t.muted).text_size(12)
-          .hover(el=>el.bg(t.hover)).on_click(()=>run("tab.select",{id:tab.id}))
+          .hover(el=>el.bg(t.hover)).on_mouse_down("left",stop).on_click(()=>run("tab.select",{id:tab.id}))
           .on_mouse_down("right",(_e,cx)=>{cx.stop_propagation();openOverlay({mod:"menu",kind:"popup",width:200,props:{tab:"tab",target:{id:tab.id,space:space.id}}});})
           .child(svg("mods/smart-mate-chrome/terminal.svg").size(13))
           .child(div().max_w(compact?100:180).truncate().child(tab.named?tab.name:(panes().find(pane=>pane.tab===tab.id)?.program?.name??tab.name)))
           .when(Boolean(tab.status),el=>el.child(div().size(5).rounded(3).bg(t[tab.status]??t.muted)))
           .when(tab.active,el=>el.child(div().id(`smartmate-close-${tab.id}`).size(14).text_size(14).text_color(t.dim).tooltip("Close terminal tab")
-            .on_click((_e,cx)=>{cx.stop_propagation();run("tab.close",{id:tab.id});}).child("×"))))))
+            .on_mouse_down("left",stop).on_click((_e,cx)=>{cx.stop_propagation();run("tab.close",{id:tab.id});}).child("×"))))))
       .child(div().id("smartmate-new-tab").size(26).flex_none().rounded(5).text_color(t.muted).tooltip("New terminal or agent")
-        .on_click(()=>openOverlay({mod:"new-menu",kind:"popup",width:250,height:512})).child(svg("mods/smart-mate-chrome/plus.svg").size(14)))
+        .on_mouse_down("left",stop).on_click(()=>openOverlay({mod:"new-menu",kind:"popup",width:250,height:512})).child(svg("mods/smart-mate-chrome/plus.svg").size(14)))
       .child(div().w(1).h(16).mx(4).bg(t.border))
       .children(panels.map(([id,label,icon])=>action(`smartmate-panel-${id}`,label,icon,()=>this.toggle(id),selected===id)))
       .child(div().w(1).h(16).mx(4).bg(t.border))
@@ -90,8 +99,13 @@ export default class SmartMateChrome extends View {
         .bg(target?t.selected:t.chrome).text_color(target?t.accent:t.dim).disabled(!target)
         .tooltip(target?`Open ${target.folder} on ${target.alias}`:"Select a connected remote worker")
         .accessibility_label("Open selected worktree in VS Code")
+        .on_mouse_down("left",stop)
         .on_click(()=>{if(target){setShared("smartmate.editorRequest",target);run("smart-mate-context.open");}})
-        .child(svg("mods/smart-mate-chrome/code.svg").size(14)).when(this.width>570,el=>el.child("VS Code")));
+        .child(svg("mods/smart-mate-chrome/code.svg").size(14)).when(this.width>950,el=>el.child("VS Code")))
+      .when(Boolean(w?.buttons),el=>el.child(div().w(8).flex_none())
+        .child(windowButton("smartmate-window-minimize","Minimize","win-min","window.minimize"))
+        .child(windowButton("smartmate-window-maximize",w?.maximized?"Restore":"Maximize",w?.maximized?"win-restore":"win-max","window.maximize"))
+        .child(windowButton("smartmate-window-close","Close window","win-close","window.close")));
   }
   close(){setWindowTitle(null);}
 }

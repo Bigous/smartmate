@@ -74,6 +74,24 @@ focused. The [UX review](ux-review.md) records large/1280×800 evidence and the
 read-only reviewer's approval scope. No Grand Fleet implementation or One Piece
 assets are part of this implementation.
 
+## D015 — Operational sidebar and integrated title row
+
+**Status: user-confirmed on 2026-11-30; implemented on Windows.** Restore machine
+grouping, workspace Git context, agents across workspaces grouped by status,
+Settings, Add machine and workspace/agent search. Compose the shipped spaces,
+agents and workspace-chrome footer modules individually; do not modify them or
+combine whole layouts. Retain one owned toolbar/controller and task tools.
+
+The decorative harbor and large ship/crew rows from D014 are superseded in the
+current layout; the original asset sources remain available. Use a frameless
+window with a 40-logical-pixel draggable title row, native window commands and
+platform-aware controls. Pointer drag, double-click and Windows Snap behavior
+still require manual acceptance; macOS/Linux client acceptance remains open.
+
+Tasks defaults to Pending (blocked or no verified compatible Core worker), with
+All available. This is a navigation filter, not an inferred Firstmate hold
+status. Only show a configured task source matching the selected machine.
+
 ## Remaining inventory questions
 
 The [execution report](execution-report.md) supplements the initial inventory

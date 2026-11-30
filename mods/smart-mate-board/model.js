@@ -1,3 +1,14 @@
+export function taskSource(config, machine) {
+  if (!machine) return null;
+  return [config.firstmate, ...(config.firstmateHomes ?? [])]
+    .find(source => source?.machine === machine) ?? null;
+}
+
+export function needsAttention(task, config) {
+  return task.status === "blocked" || !task.verified || task.backend !== "hc"
+    || task.session !== config.session;
+}
+
 export function usableSnapshot(snapshot, machine, home, now = Date.now()) {
   return snapshot?.machine === machine && snapshot?.home === home
     && !snapshot.error && now - snapshot.receivedAt >= 0

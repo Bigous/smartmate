@@ -21,11 +21,30 @@ does not block implementation (D012). See the [execution report](execution-repor
   preservation; native files remain separate from previews.
 - Hash-recorded installation/update/removal that preserves unrelated files.
 
-Actions share a compact tab row. Tasks, Files, Editor, Changes, Review, Data and
+Actions share a compact custom title row with SmartMate, search, tabs and
+platform window controls. The system titlebar is hidden, and empty header
+regions support native dragging. Interactive controls stop drag propagation.
+The sidebar uses native machine/workspace grouping, Git context and agents
+grouped by status across workspaces; Settings and Add machine stay at the bottom.
+The decorative harbor/large pixel sprites are no longer in the current layout.
+Tasks defaults to Pending (needs attention or no verified compatible worker),
+with All for history. It shows only the selected machine's configured source.
+This filter does not assert an explicit Firstmate hold status.
+
+Tasks, Files, Editor, Changes, Review, Data and
 Artifacts toggle focused right panels; VS Code is beside them. A small footer
 replaces the old context header. See [UX review](ux-review.md) for viewport and
 motion evidence. Drafts are cached privately across view reloads; clean Save/
-Discard controls are disabled. Motion can be disabled from the sidebar.
+Discard controls are disabled. Original motion/assets remain in the repository
+but are not used by the current operational sidebar.
+
+Files now uses smart-mate-files, an owned clone of Herdr 0.1.18's files module.
+Right-click a file or folder for Copy Relative Path or Copy Full Path. Relative
+paths start at the displayed tree root, which can be a subfolder of a repository.
+Full paths remain on the source host, without an SSH alias prefix. The popup
+captures the clicked entry instead of using the focused terminal or preview;
+Up/Down and Enter choose an action, and Escape dismisses it. Clipboard writes
+use the client-native API without executing shell commands.
 
 The board reads metadata. It does not spawn, message, approve, close, or migrate
 Firstmate workers. A process with no agent report is unknown, not idle.

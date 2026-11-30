@@ -50,11 +50,16 @@ request does not identify a production SQL target/tenant, a PR publication
 fixture, a notification destination, or a license; do not guess those values.
 The canonical context resolver is src/context.js; scripts/build.mjs creates
 self-contained owned copies because Herdr refuses sibling-module imports.
-The user requested compact actions beside Files/Changes, original animated
-pixel art and screenshot-driven iteration with another agent reviewing. Read
-docs/ux-review.md. Keep one owned toolbar/controller and avoid restoring the
-tall context header. src/sprites.js and src/firstmate_snapshot.py are canonical
-build inputs too. Task polling must not depend on task-panel visibility.
+The earlier pixel-art iteration requested compact actions and screenshot-driven
+review. On 2026-11-30 the user prioritized the default sidebar's operational
+information and controls over decorative pixel art (D015). The current layout
+composes native spaces/agents and the workspace-chrome footer individually,
+with one owned title-row toolbar/controller. Read docs/ux-review.md. Keep machine
+grouping, status groups, Settings/Add machine and source-scoped Pending/All
+tasks; avoid restoring the harbor or tall context header. src/sprites.js and
+src/firstmate_snapshot.py remain canonical build inputs. Task polling must not
+depend on task-panel visibility. Windows header drag/Snap and other clients
+still require manual acceptance.
 
 At the original documentation baseline on 2026-11-29, only documentation and Git housekeeping files existed, with no implemented integration. That baseline is superseded by the resumed-session handoff. The original analysis observed Windows Herdr 0.1.18, Core 0.1.22, and VS Code extensions for PRs, Remote SSH, and WSL; consult the inventory for current observations and their limits.
 

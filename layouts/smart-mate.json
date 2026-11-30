@@ -1,65 +1,170 @@
 {
   "id": "smart-mate-root",
-  "type": "row",
+  "type": "column",
   "preview": "layouts/smart-mate.svg",
   "background": "canvas",
-  "divider": { "width": 1, "color": "border" },
   "children": [
     {
-      "id": "sidebar",
+      "id": "smart-mate-toolbar",
       "type": "block",
-      "size": { "px": 224 },
-      "min": 224,
-      "max": 320,
-      "background": "chrome",
-      "content": { "mod": "smart-mate-fleet", "props": {} }
+      "size": {
+        "px": 40
+      },
+      "content": {
+        "mod": "smart-mate-chrome",
+        "props": {}
+      },
+      "window_drag": true
     },
     {
-      "id": "smart-mate-work",
-      "type": "column",
-      "resizable": false,
+      "id": "smart-mate-body",
+      "type": "row",
+      "divider": {
+        "width": 1,
+        "color": "border"
+      },
       "children": [
         {
-          "id": "smart-mate-toolbar",
-          "type": "block",
-          "size": { "px": 40 },
-          "content": { "mod": "smart-mate-chrome", "props": {} }
-        },
-        {
-          "id": "smart-mate-content",
-          "type": "row",
+          "id": "sidebar",
+          "type": "column",
+          "size": {
+            "px": 268
+          },
+          "min": 200,
+          "max": 480,
+          "background": "chrome",
+          "resizable": false,
           "children": [
-            { "id": "smart-mate-terminals", "type": "block", "content": { "tab": "active" } },
             {
-              "id": "panel",
+              "id": "sidebar-lists",
               "type": "column",
-              "hidden": true,
-              "size": { "px": 344 },
-              "min": 280,
-              "max": 600,
               "children": [
                 {
-                  "id": "panel-body",
-                  "type": "stack",
-                  "active": "tasks",
-                  "children": [
-                    { "id": "tasks", "type": "block", "content": { "mod": "smart-mate-board", "props": {} } },
-                    { "id": "files", "type": "block", "content": { "mod": "files" } },
-                    { "id": "changes", "type": "block", "content": { "mod": "changes" } },
-                    { "id": "tools", "type": "block", "content": { "mod": "smart-mate-tools", "props": {} } }
-                  ]
+                  "id": "spaces",
+                  "type": "block",
+                  "size": {
+                    "weight": 1
+                  },
+                  "min": 90,
+                  "content": {
+                    "mod": "spaces"
+                  }
+                },
+                {
+                  "id": "agents",
+                  "type": "block",
+                  "size": {
+                    "weight": 1
+                  },
+                  "min": 90,
+                  "content": {
+                    "mod": "agents"
+                  }
                 }
               ]
+            },
+            {
+              "id": "sidebar-footer",
+              "type": "block",
+              "size": {
+                "px": 69
+              },
+              "content": {
+                "mod": "workspace-chrome",
+                "props": {
+                  "footer": true
+                }
+              }
             }
           ]
         },
         {
-          "id": "smart-mate-context",
-          "type": "block",
-          "size": { "px": 22 },
-          "content": { "mod": "smart-mate-context", "props": {} }
+          "id": "smart-mate-work",
+          "type": "column",
+          "resizable": false,
+          "children": [
+            {
+              "id": "smart-mate-content",
+              "type": "row",
+              "children": [
+                {
+                  "id": "smart-mate-terminals",
+                  "type": "block",
+                  "content": {
+                    "tab": "active"
+                  }
+                },
+                {
+                  "id": "panel",
+                  "type": "column",
+                  "hidden": true,
+                  "size": {
+                    "px": 344
+                  },
+                  "min": 280,
+                  "max": 600,
+                  "children": [
+                    {
+                      "id": "panel-body",
+                      "type": "stack",
+                      "active": "tasks",
+                      "children": [
+                        {
+                          "id": "tasks",
+                          "type": "block",
+                          "content": {
+                            "mod": "smart-mate-board",
+                            "props": {}
+                          }
+                        },
+                        {
+                          "id": "files",
+                          "type": "block",
+                          "content": {
+                            "mod": "smart-mate-files"
+                          }
+                        },
+                        {
+                          "id": "changes",
+                          "type": "block",
+                          "content": {
+                            "mod": "changes"
+                          }
+                        },
+                        {
+                          "id": "tools",
+                          "type": "block",
+                          "content": {
+                            "mod": "smart-mate-tools",
+                            "props": {}
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "smart-mate-context",
+              "type": "block",
+              "size": {
+                "px": 22
+              },
+              "content": {
+                "mod": "smart-mate-context",
+                "props": {}
+              }
+            }
+          ]
         }
       ]
     }
-  ]
+  ],
+  "titlebar": "none",
+  "traffic_lights": [
+    12,
+    14
+  ],
+  "resizable": false
 }

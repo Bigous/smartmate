@@ -20,17 +20,30 @@ tenant or test-PR publication destination was selected; do not infer those targe
 
 ## Current implementation
 
-The user requested a substantial UX revision and an independent reviewing agent.
-Read [UX review](ux-review.md) first. The old tall header/static outline icons
-are superseded by one compact action/tab row, a 22-pixel footer, original
-animated pixel art and focused right panels. The reviewer approved large and
-physical 1280×800 captures within visual scope. Full manual keyboard/other-client
-acceptance remains open. Eleven Node groups and all five native modules passed.
+The 2026-11-30 professional-workspace revision supersedes the decorative
+pixel-art sidebar (D015). The current layout composes native spaces, agents and
+the workspace-chrome footer individually, retaining machine grouping, Git
+context, global agent status groups, Settings and Add machine. One owned
+40-logical-pixel draggable title row combines SmartMate, search, tabs, actions
+and platform window controls; the system titlebar is hidden. No harbor/large
+sprites are shown. The 22-pixel context footer and focused tools remain.
+Tasks defaults to Pending with an All filter and only uses the selected
+machine's configured home; local/unconfigured workspaces show an empty state.
+Read [UX review](ux-review.md) for current and historical evidence boundaries.
+The revision is installed and selected in the daily app. Eleven Windows Node
+groups and changed-module native checks passed. Maximized/restored lab and
+daily frames were inspected; shipped-file hashes and daily workspace/tab/pane
+selection were preserved. Header pointer/Snap and small-window interaction
+remain unverified because Computer Use window discovery failed with pipe
+OS error 2. The user subsequently reported that the updated layout worked well
+and explicitly requested this local commit. This is general user acceptance,
+not confirmation of every individual pending scenario. The follow-up commit
+after 8c4c877 records the operational layout and file-tree copy menu together.
 
 See the [laboratory guide](prototype.md) and [execution report](execution-report.md).
 
-- Owned layout, original pixel-art ships/crew with native motion, selection
-  and remote metadata board.
+- Owned layout/controller, native operational navigation and a scoped remote
+  metadata board. Original pixel-art sources are retained as unused assets.
 - Bounded adapter with task/home/session checks and stale-state guards.
 - VS Code Remote SSH folder and file/line actions.
 - Small-file editor with expected hashes, backups and conflict handling.
@@ -48,7 +61,7 @@ was performed by this implementation.
 
 ## Runtime and private evidence
 
-- Daily app: main layout; existing workers were not messaged or restarted.
+- Daily app: updated SmartMate layout; existing workers were not messaged or restarted.
 - Lab A: .local/herdr-app-lab, local session smart-mate-lab.
 - Lab B: .local/herdr-app-client-b, an independent local session used for recovery
   and retrieval tests; its window was closed afterward.
@@ -97,6 +110,21 @@ and exact persisted remote workspace were verified; cursor placement was not
 visually confirmed.
 
 ## Git and next work
+
+On 2026-11-30 the user reported real Tasks visible, VS Code working and
+successful interface checks in the daily layout. They found Tasks redundant
+with Crew for active agents, but useful for held tasks without agents. The
+subsequent Pending/All filter and machine-scoped empty states implement that
+distinction without claiming to read an explicit hold state.
+
+The requested file-tree context menu is implemented in smart-mate-files (an
+owned clone of Herdr 0.1.18 files) and smart-mate-file-menu. It copies a clicked
+file/folder's path relative to the displayed tree root or its full host path,
+using the client clipboard API. It is installed in the daily app; original
+Files, main layout, settings and keys hashes were preserved. Native checks,
+path checks and the 11 existing tests passed; manual copy/paste acceptance is
+pending. These changes are included with the professional-layout follow-up
+commit after checkpoint 8c4c877.
 
 The user asked how to use SmartMate in the current daily Herdr. The package was
 made available there using the new explicit --allow-daily opt-in. Its private

@@ -1,4 +1,52 @@
-# Compact pixel-art workspace — 2026-11-29
+# Workspace UX evidence
+
+## Professional workspace revision — 2026-11-30
+
+The user's comparison with the default layout identified lost machine grouping,
+workspace Git context, global agent status, Settings and Add machine. D015
+supersedes the decorative sidebar described in the historical review below.
+The current owned layout composes shipped spaces and agents plus only the
+workspace-chrome footer; it does not import another complete layout/controller.
+The harbor and large sprites are absent, while their original sources remain.
+
+One 40-logical-pixel custom title row now includes SmartMate, workspace/agent
+search, terminal tabs, task/tool actions and minimize/maximize/restore/close.
+The system titlebar is hidden. The title row is draggable and each interactive
+control stops left-press propagation. macOS traffic-light space is reserved;
+macOS and Linux clients have not been exercised. Sidebar auto-collapse now
+accounts for its width under the full-window header.
+
+Tasks defaults to Pending: blocked or no verified compatible Core worker.
+All retains the complete source list. The filter does not claim an explicit
+hold status. A configured home must match the selected machine; local or
+unconfigured machines display an empty state instead of another host's tasks.
+Task polling remains in the always-present context footer.
+
+Eleven Node groups passed on Windows, including source isolation, attention
+classification and the new layout composition. Changed modules passed native
+checks in the checkout and installed daily home. Native frames were inspected
+at 2560x1528 maximized and 1920x1230 restored in the lab, and at 2560x1392 in the
+daily app. Sidebar grouping, status sections, persistent footer controls, the
+integrated header and Editor/Tasks panels were observed. The maximize/restore
+command path worked. These captures do not extend the earlier independent
+reviewer's approval to this revision, nor establish current 1280x800 acceptance.
+
+The conflict-aware daily update preserved the original main layout, settings,
+keys and shipped Files/spaces/agents/workspace-chrome hashes. The daily app
+reported no errors; workspace, tab and focused pane were unchanged. No terminal
+input, worker restart or remote configuration change was performed. Private
+captures and the preservation receipt are under .local/professional-*.
+
+Computer Use initialization succeeded, but window discovery failed twice with
+native-pipe OS error 2. No substitute pointer automation was used. Manual
+clicks, header drag/double-click, Windows Snap, minimum viewport and full
+keyboard/theme acceptance remain pending. Original file-menu copy/paste
+acceptance also remains pending. The user subsequently reported that the new
+layout worked well and authorized a local commit. This general manual approval
+does not establish results for every outstanding scenario. The layout and
+file-menu changes are recorded together in the follow-up commit after 8c4c877.
+
+## Historical pixel-art review — 2026-11-29
 
 ## Request and independent review
 

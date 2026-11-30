@@ -2,9 +2,9 @@
 
 A visual workspace for developing and improving **SmartComex.io**, bringing Herdr, Firstmate, VS Code, DBX, and the Craft applications into a workflow accessible from Windows, macOS, and Ubuntu.
 
-The project aims to provide an independently implemented, Grand Fleet-inspired interface: workspaces represented as fleets and agents as characters, with direct access to each task's code, database work, pull requests, and artifacts. This repository owns the layout and its visual behavior; Grand Fleet is a design reference, not a fork or runtime dependency.
+The project provides an independently composed workspace with direct access to each task's code, database work, pull requests, and artifacts. This repository owns the layout and its toolbar/controller, while reusing selected native Herdr navigation modules. Grand Fleet is a design reference, not a fork or runtime dependency.
 
-**Current status: working Windows laboratory, with partial roadmap acceptance.** A compact owned toolbar, original animated pixel-art fleet/crew and focused task panels have been independently reviewed at large and physical 1280×800 viewports. Verified context, VS Code actions, editing, Git/review drafts and Data/Artifacts records are available. Eleven test groups passed on Windows/Debian and five native modules passed checks. See [UX evidence](docs/ux-review.md) and the [execution report](docs/execution-report.md) for limits: this is not a production or three-platform release.
+**Current status: working Windows laboratory and daily installation, with partial roadmap acceptance.** A single custom title row combines SmartMate, tabs, task actions and window controls. Native machine/workspace navigation, agent status groups, Settings and Add machine restore operational context; the decorative harbor and large sprites are absent from the current layout. Tasks defaults to pending items with an All view and explicit machine scope. Verified context, VS Code actions, editing, Git/review drafts and Data/Artifacts records are available. Eleven test groups pass on Windows; earlier Windows/Debian and visual evidence has the limits recorded in [UX evidence](docs/ux-review.md) and the [execution report](docs/execution-report.md). This is not a production or three-platform release.
 
 ## How the workspace should work
 
@@ -55,6 +55,10 @@ To continue the project in another agent session, read [AGENTS.md](AGENTS.md) an
 ## Installation and contribution
 
 The [laboratory guide](docs/prototype.md) covers personal configuration, startup, installation and removal. The installer targets a separate app home and refuses owned-file conflicts; it does not change the executor or existing workers. Start from [config.example.json](config.example.json). Run `npm test` for the dependency-free checks. Consult the [roadmap](docs/roadmap.md) and evidence before treating a capability as validated on another platform.
+
+Files uses an owned copy of Herdr's file browser with a right-click menu for
+Copy Relative Path and Copy Full Path, available on files and folders. Relative
+paths start at the displayed folder; full paths refer to the file's execution host.
 
 Changes must preserve the working environment and record what was actually validated. The visual implementation and artwork will be created for this project. Reference projects retain their own licenses; visual inspiration does not imply copying their code or assets. This repository has not yet chosen a license for its own content.
 

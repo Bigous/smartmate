@@ -45,16 +45,20 @@ export function buildPixelArt() {
   for(let i=0;i<9;i++) waves+=rect(i*26,2+(i%2)*4,14,2,"#4b8b91")+rect(i*26+10,10,10,2,"#316977");
   writeFileSync(join(destination,"waves.svg"),svg(224,18,waves));
   writeFileSync(join(destination,"spark.svg"),svg(12,12,rect(4,0,4,12,"#e6bb73")+rect(0,4,12,4,"#e6bb73")));
-  const preview=rect(0,0,640,400,"#17191d")+rect(0,0,144,400,"#101216")+rect(144,0,496,25,"#101216")
-    +rect(154,6,74,15,"#282d34")+rect(0,386,640,14,"#101216")
-    +`<g transform="translate(8 34) scale(.64)">${harbor}<g transform="translate(36 5)">${ship}</g></g>`
-    +rect(8,110,128,26,"#2c323a")+`<g transform="translate(16 164) scale(.75)">${baseCrew}</g>`
-    +'<g font-family="sans-serif" fill="#e0e5eb"><text x="12" y="17" font-size="12">SmartMate</text>'
-    +'<text x="162" y="17" font-size="10">Terminal</text><text x="354" y="17" font-size="9">Tasks   Files   Editor   Changes   Review   VS Code</text>'
-    +'<text x="12" y="103" font-size="8" fill="#93a4b4">WORKSPACES</text><text x="18" y="127" font-size="10">Your workspace</text>'
-    +'<text x="12" y="154" font-size="8" fill="#93a4b4">CREW</text><text x="54" y="184" font-size="10">Navigator</text>'
-    +'<text x="54" y="198" font-size="8" fill="#93a4b4">Idle</text><text x="157" y="48" font-size="10">$</text>'
-    +'<text x="156" y="396" font-size="8" fill="#93a4b4">Remote workspace</text></g>';
+  const preview=rect(0,0,640,400,"#17191d")+rect(0,0,640,25,"#101216")
+    +rect(0,25,160,375,"#101216")+rect(0,370,160,1,"#31363f")
+    +rect(7,100,146,24,"#2c323a")+rect(160,386,480,14,"#101216")
+    +rect(112,5,64,16,"#282d34")+rect(160,25,1,375,"#31363f")
+    +'<g font-family="sans-serif" fill="#e0e5eb"><text x="10" y="17" font-size="11">SmartMate</text>'
+    +'<text x="119" y="17" font-size="9">Terminal</text><text x="310" y="17" font-size="8">Tasks  Files  Editor  Changes  Review  Data  Artifacts</text>'
+    +'<text x="580" y="17" font-size="10">−  □  ×</text><text x="12" y="46" font-size="9" fill="#93a4b4">Spaces</text>'
+    +'<text x="12" y="68" font-size="9" fill="#93a4b4">This computer</text><text x="20" y="88" font-size="10">Local workspace</text>'
+    +'<text x="12" y="115" font-size="10">Development server</text><text x="20" y="137" font-size="10">Project workspace</text>'
+    +'<text x="12" y="208" font-size="9" fill="#93a4b4">Agents</text><text x="12" y="231" font-size="9" fill="#e6bb73">Working 1</text>'
+    +'<text x="20" y="251" font-size="10">Project · Worker</text><text x="12" y="280" font-size="9" fill="#93a4b4">Idle 1</text>'
+    +'<text x="20" y="300" font-size="10">Coordinator</text><text x="12" y="361" font-size="9">Settings</text>'
+    +'<text x="12" y="388" font-size="9">+ Add machine</text><text x="174" y="47" font-size="10">$</text>'
+    +'<text x="174" y="396" font-size="8" fill="#93a4b4">Machine · verified worktree</text></g>';
   writeFileSync(join(root,"layouts/smart-mate.svg"),svg(640,400,preview));
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) buildPixelArt();
