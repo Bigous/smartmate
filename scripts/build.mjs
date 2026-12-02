@@ -12,7 +12,7 @@ export function build() {
     writeFileSync(join(root,"mods",mod,"NOTICE.md"),readFileSync(join(root,"licenses/herdr-module-notice.md")));
   }
   const source = "// Generated from src/context.js by scripts/build.mjs.\n" + readFileSync(join(root, "src/context.js"), "utf8");
-  for (const mod of ["smart-mate-context", "smart-mate-tools", "smart-mate-chrome"]) {
+  for (const mod of ["smart-mate-context", "smart-mate-tools", "smart-mate-chrome", "smart-mate-board"]) {
     mkdirSync(join(root,"mods",mod),{recursive:true});
     writeFileSync(join(root, "mods", mod, "target.js"), source);
     writeFileSync(join(root, "mods", mod, "launch-code.mjs"), readFileSync(join(root, "src/launch-code.mjs")));

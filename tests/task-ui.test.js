@@ -1,9 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
-import {readFileSync} from "node:fs";
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
+import {spawnSync} from "node:child_process";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import * as model from "../src/tasks.js";
 import * as targets from "../src/context.js";
+import { deliveryObservation, deliveryDifferences } from "../mods/smart-mate-board/delivery-delta.js";
 
 function element(type="element"){
   const node={type,props:{},content:[]};let proxy;
@@ -24,10 +28,10 @@ function fixture(){
   const runtime={machine:"dev",home:source.home,receivedAt:Date.now(),tasks:[{id:"a",backend:"hc",worktree:"/work/a",spawn_gen:"g1",session:"default",terminal:"t1",verified:true}]};
   const body={id:"panel-body",active:"tasks"},panel={id:"panel",hidden:false,children:[body]},tree={children:[panel,{id:"sidebar",size:{px:268}}]};
   const shared={"smartmate.taskView":"tasks","smartmate.snapshot":runtime},calls=[],opened=[],pending=[];let focus={space:"s",tab:"tab",terminal:"dev/t1"};
-  const context={...model,View:class{},div:()=>element(),v_flex:()=>element(),h_flex:()=>element(),svg:()=>element(),image:()=>element(),Editor:{new:()=>element()},EditorState:{new:({value})=>({value:()=>value,release:()=>{}})},Input:{new:()=>element()},
+  const context={...model,deliveryObservation,deliveryDifferences,View:class{},div:()=>element(),v_flex:()=>element(),h_flex:()=>element(),svg:()=>element(),image:()=>element(),Editor:{new:()=>element()},EditorState:{new:({value})=>({value:()=>value,release:()=>{}})},Input:{new:()=>element()},
     props:()=>props,shared:key=>shared[key],setShared:(key,value)=>shared[key]=value,spaces:()=>[{id:"s",machine:"dev"}],focused:()=>focus,layout:()=>tree,window:()=>({visible:true}),appHome:()=>"/client",
     taskBoard:()=>({official:true,rows,warnings:[]}),fleetFresh:()=>true,
-    run:(command,args)=>{calls.push({command,args});if(command==="layout.select")body.active=args.child;if(command==="layout.show")panel.hidden=false;if(command==="layout.hide")panel.hidden=true;},
+    run:(command,args)=>{calls.push({command,args});if(command==="layout.select")body.active=args.child;if(command==="layout.show")panel.hidden=false;if(command==="layout.hide"||command==="smart-mate-chrome.tasks")panel.hidden=true;},
     firstmateAction:async(_source,request)=>{calls.push(request);return request.action==="resources"?{resources:{items:[],warnings:[],data:{outcome:"fixture verified"}}}:{service:{identity:"fixture"}};},
     exec:async()=>({code:0,stdout:JSON.stringify({reachable:true,status:200})}),localStorage:{getItem:()=>null,setItem:()=>{}}};
   const view=load("mods/smart-mate-board/main.js","SmartMateBoard",context);view.source=()=>source;view.selected="a";view.sourceKey="dev:"+source.home;view.search={value:()=>""};
@@ -36,6 +40,88 @@ function fixture(){
   const find=(node,id)=>nodes(node).find(item=>item.props.id===id),flush=async()=>{await Promise.all(pending.splice(0));};
   return {source,rows,profiles,props,runtime,shared,calls,opened,cx,context,view,theme,find,flush,body,panel,setFocus:value=>focus=value};
 }
+
+test("Changes commits the staged revision while leaving unstaged edits and new files alone",async()=>{
+  const root=mkdtempSync(join(tmpdir(),"smartmate-index-"));
+  const git=(...args)=>{
+    const result=spawnSync("git",["-C",root,...args],{encoding:"utf8"});
+    assert.equal(result.status,0,result.stderr);
+    return result.stdout.trim();
+  };
+  try {
+    git("init","-q");git("config","user.name","Fixture");git("config","user.email","fixture@example.invalid");
+    writeFileSync(join(root,"tracked.txt"),"original\n");
+    git("add","tracked.txt");git("commit","-qm","initial");
+    writeFileSync(join(root,"tracked.txt"),"staged\n");git("add","tracked.txt");
+    writeFileSync(join(root,"tracked.txt"),"working tree\n");
+    writeFileSync(join(root,"new.txt"),"untracked\n");
+    let pending;
+    const cx={notify(){},spawn:callback=>{pending=callback(cx);}};
+    const view=load("mods/smart-mate-changes/main.js","Changes",{
+      View:class{},exec:async (cmd,args,options)=>{
+        assert.equal(cmd,"git");assert.equal(options.cwd,root);
+        const result=spawnSync(cmd,args,{cwd:root,encoding:"utf8"});
+        return {code:result.status,stdout:result.stdout,stderr:result.stderr};
+      }
+    });
+    Object.assign(view,{root,context:{},message:"staged only",files:[{path:"tracked.txt",staged:true,unstaged:true}],
+      current:()=>true,refresh(){},input:{set_value(){}}});
+    view.commit(cx);
+    await pending;
+    assert.equal(view.note,null);
+    assert.equal(git("show","HEAD:tracked.txt"),"staged");
+    assert.equal(git("status","--porcelain").split("\n").map(line=>line.trim()).join("\n"),"M tracked.txt\n?? new.txt");
+    const untracked={path:"new.txt",unstaged:true};
+    view.stage([untracked],true,cx);
+    await pending;
+    assert.equal(git("diff","--cached","--name-only"),"new.txt");
+    view.hasHead=true;
+    view.stage([{path:"new.txt",staged:true}],false,cx);
+    await pending;
+    assert.equal(git("diff","--cached","--name-only"),"");
+    assert.equal(readFileSync(join(root,"new.txt"),"utf8"),"untracked\n");
+  }finally{rmSync(root,{recursive:true,force:true});}
+});
+
+test("delivery comparison uses reviewed commit ancestry, check outcomes and attachment hashes",()=>{
+  const observation=(head,bucket,sha256)=>deliveryObservation({at:1,git:{head},
+    review:{pr:{url:"https://github.com/example/fixture/pull/1",checks:[{name:"Build",bucket}]}},
+    resources:{items:[{key:"preview",name:"Preview",kind:"preview",sha256}]}});
+  const before=observation("a","pending","old"),after=observation("b","passed","new");
+  assert.deepEqual(deliveryDifferences(before,after,{base:"a",commits:["b New revision"]}),
+    ["Commit · b New revision","Check changed · Build · pending → passed","Artifact changed · Preview"]);
+  assert.match(deliveryDifferences(before,{...after,artifacts:null},{base:"other"})[0],/revision changed/);
+  assert.ok(deliveryDifferences(before,{...after,artifacts:null}).includes("Artifact comparison unavailable."));
+});
+
+test("task details collapse the side panel and route artifacts to the selected task",()=>{
+  const f=fixture();
+  f.view.isPinned=()=>false;
+  f.view.reviewView=f.view.resourcesView=f.view.runbooksView=f.view.previewsView=()=>element();
+  const page=f.view.detail(f.rows[0],{rows:f.rows},f.source,f.theme);
+  f.find(page,"task-collapse").props.on_click({},f.cx);
+  assert.equal(f.panel.hidden,true);
+  f.find(page,"task-open-artifacts").props.on_click({},f.cx);
+  assert.equal(f.shared["smartmate.taskView"],"artifacts");
+  assert.equal(f.shared["smartmate.artifactIntent"].preferTask,true);
+  assert.equal(f.view.selected,"a");
+});
+
+test("delivery review saves only the current task's explicitly reviewed evidence",async()=>{
+  const f=fixture();
+  f.context.firstmateAction=async (_source,request)=>request.action==="delivery_git"
+    ? {git:{branch:"demo",head:"abc",changed:0,paths:[]}} : {};
+  await f.view.refreshDelivery(f.rows[0],f.cx);
+  const page=f.view.deliveryView(f.rows[0],f.source,f.theme);
+  const mark=f.find(page,"delivery-reviewed").props.on_click;
+  assert.equal(f.shared["smartmate.deliveryReviews"],undefined);
+  f.view.selected="b";
+  mark({},f.cx);
+  assert.equal(f.shared["smartmate.deliveryReviews"],undefined);
+  f.view.selected="a";
+  mark({},f.cx);
+  assert.equal(Object.values(f.shared["smartmate.deliveryReviews"])[0].head,"abc");
+});
 
 test("preview cards retain independent checks, show feedback, and open expired previews after rechecking",async()=>{
   const f=fixture(),{view,rows,profiles,cx,theme,find,opened,calls,flush}=f;

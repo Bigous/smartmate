@@ -1,5 +1,5 @@
 // Derived from Herdr Files v0.1.18 (9a9ae13d998e6ed74c76e8eb13bdeb2e1420f50c).
-// Modified by SmartMate: owned asset paths, clicked-entry context menus and path helpers.
+// Modified by SmartMate: file-type icons, Git status colors, and clicked-entry context menus.
 // Upstream terms and attribution: LICENSE-APACHE-2.0.txt and NOTICE.md in this module.
 // A lazy file browser for the focused pane's folder, with bounded read-only previews.
 import { View, div, svg } from "gpui-kit";
@@ -60,6 +60,12 @@ function location() {
 const key = () => JSON.stringify(location());
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html" };
 const PER_FOLDER = 500, TOTAL = 5000;
+const iconByType = new Map([
+  ...["js", "ts", "jsx", "tsx", "py", "go", "rs", "css", "html", "sh"].map(ext => [ext, "code"]),
+  ...["json", "yaml", "yml", "toml", "csv", "sql"].map(ext => [ext, "data"]),
+  ...["png", "jpg", "svg", "gif", "webp"].map(ext => [ext, "image"]),
+]);
+const gitPath = (path, windows) => windows ? path.replaceAll("\\", "/").replace(/^[A-Z]:/, drive => drive.toLowerCase()) : path;
 
 async function directory(path, on) {
   const windowsDirectory = async () => {
@@ -149,7 +155,7 @@ export default class Files extends View {
       }
       const saved = this.saved.get(next);
       this.context = { key: next, cwd, on, dirtyAt: 0 }; this.root = cwd; this.on = on; this.entries = new Map(); this.folders = new Set(saved?.folders);
-      this.pending = new Set(); this.marks = {}; this.show(null); this.error = null; this.limited = false;
+      this.pending = new Set(); this.marks = {}; this.deleted = new Map(); this.show(null); this.error = null; this.limited = false;
       this.loading = false;
       if (saved?.file) this.show(saved.file, cx);
     }
@@ -183,7 +189,7 @@ export default class Files extends View {
         }
         const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on }).catch(() => null);
         if (!this.current(context)) return;
-        const marks = {};
+        const marks = {}, deleted = new Map();
         let covered = dirtyAtListing;
         if (top?.code === 0) {
           const root = top.stdout.trim();
@@ -197,14 +203,25 @@ export default class Files extends View {
           if (request.urgent && request.after > started) context.catchUp = true;
           if (status?.code === 0) for (const entry of status.stdout.split("\0").filter(Boolean).slice(0, TOTAL)) {
             const xy = entry.slice(0, 2);
-            marks[`${root}/${entry.slice(3)}`] = xy === "??" || xy.includes("A") ? "A" : xy.includes("U") ? "U" : xy.includes("D") ? "D" : "M";
+            const conflict = xy.includes("U") || xy === "AA" || xy === "DD";
+            const windows = /^[a-z]:[\\/]/i.test(root);
+            const path = gitPath(`${root}/${entry.slice(3)}`, windows);
+            const mark = conflict ? "U" : xy.includes("D") ? "D" : xy === "??" || xy.includes("A") ? "A" : "M";
+            marks[path] = mark;
+            const tree = gitPath(cwd, windows).replace(/\/$/, "") + "/";
+            if (mark === "D" && path.startsWith(tree)) {
+              const relative = path.slice(tree.length), slash = relative.lastIndexOf("/");
+              const folder = slash < 0 ? "" : relative.slice(0, slash);
+              if (!deleted.has(folder)) deleted.set(folder, []);
+              deleted.get(folder).push({name: relative.slice(slash + 1), missing: true});
+            }
           }
         } else {
           context.watchAt = Date.now();
         }
         if (!this.current(context)) return;
         if (context.dirtyAt <= covered) context.dirtyAt = 0;
-        this.marks = marks; this.error = null;
+        this.marks = marks; this.deleted = deleted; this.error = null;
       } catch (e) { if (this.current(context)) this.error = String(e); }
       finally {
         if (this.context === context) this.loading = false;
@@ -255,10 +272,20 @@ export default class Files extends View {
 
   rows(prefix, depth, out, t) {
     if (out.length >= TOTAL || depth > 40) return out;
-    for (const entry of this.entries.get(prefix) ?? []) {
+    const entries = this.entries.get(prefix);
+    if (!entries) return out;
+    const names = new Set(entries.map(entry => entry.name));
+    const deleted = (this.deleted?.get(prefix) ?? []).filter(entry => !names.has(entry.name));
+    for (const entry of [...entries, ...deleted]) {
       if (out.length >= TOTAL) break;
-      const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.marks[`${this.root}/${path}`];
-      out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer().hover(s => s.bg(t.hover))
+      const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path);
+      const mark = entry.missing ? "D" : this.marks[gitPath(`${this.root}/${path}`, /^[a-z]:[\\/]/i.test(this.root))];
+      const type = iconByType.get(entry.name.split(".").pop().toLowerCase());
+      const icon = entry.dir ? "folder" : type ?? "file";
+      const iconColor = entry.dir ? t.muted : { code: t.ansi4, data: t.ansi3, image: t.ansi5 }[type] ?? t.muted;
+      const statusColor = { A: t.ansi2, D: t.ansi1, U: t.ansi5, M: t.ansi3 }[mark] ?? t.foreground;
+      out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7)
+        .when(!entry.missing, el => el.cursor_pointer().hover(s => s.bg(t.hover))
         .on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.show(path, cx))
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
@@ -266,11 +293,11 @@ export default class Files extends View {
             props: {...filePaths(this.root,path),root:this.root,machine:this.on??null,
               space:spaces().find(space=>space.active)?.id,pane:focused()?.pane,
               launcher:props()?.launcher??"code",sshHosts:props()?.sshHosts??{}} });
-        })
+        }))
         .child(entry.dir ? svg(`mods/smart-mate-files/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.dim) : div().w(12).flex_none())
-        .child(svg(`mods/smart-mate-files/${entry.dir ? "folder" : "file"}.svg`).size(14).flex_none().text_color(t.muted))
-        .child(div().flex_1().min_w(0).truncate().child(entry.name))
-        .when(Boolean(mark), el => el.child(div().text_size(11).text_color(mark === "A" ? t.ansi2 : mark === "D" || mark === "U" ? t.ansi1 : t.blocked).child(mark))));
+        .child(svg(`mods/smart-mate-files/${icon}.svg`).size(14).flex_none().text_color(iconColor))
+        .child(div().flex_1().min_w(0).truncate().text_color(statusColor).child(entry.name))
+        .when(Boolean(mark), el => el.child(div().text_size(11).text_color(statusColor).font_semibold().child(mark))));
       if (entry.dir && open) this.rows(path, depth + 1, out, t);
     }
     return out;
@@ -287,7 +314,7 @@ export default class Files extends View {
         .child(div().font_semibold().child("Files"))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(this.file ?? this.root?.split(/[\\/]/).pop() ?? "")))
       .when(!this.file, el => el.child(v_flex().id("files-tree").flex_1().min_h(0).overflow_y_scrollbar().p(6).children(this.rows("", 0, [], t))
-        .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
+        .when(Boolean(this.error) || (!this.entries.get("")?.length && !this.deleted?.get("")?.length), el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
         .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))))
       .when(Boolean(this.file), el => el.child(this.code
         ? Editor.new(this.code).font_family(font.font_family).text_size(font.font_size).flex_1().min_h(0)

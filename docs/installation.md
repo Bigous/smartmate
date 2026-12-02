@@ -94,6 +94,22 @@ See [Firstmate](firstmate.md) and [task workspace configuration](task-workspace.
 
 ## Update and local conflicts
 
+When an installer-managed copy has a known Git revision, SmartMate checks the
+latest stable [GitHub release](https://github.com/Bigous/smartmate/releases) on
+startup and every 30 minutes. An **Update** button beside VS Code appears when
+the published release is ahead of the installed revision. It opens a dialog
+with both versions and the incoming commits. **Apply latest version** fetches
+and verifies the release commit before applying it to this Desktop client.
+Git and Node 18 or newer must be available locally.
+
+The updater preserves the installed personal configuration and follows the
+same file-conflict checks as the source installer. For an older installation
+without recorded version information, install once from a Git checkout with
+the source installer below. Detached local builds display their base commit.
+An ordinary push does not create a stable release. To publish an update, create
+a GitHub release with a version tag such as `v0.2.0` pointing to a reviewed
+commit containing the generated modules.
+
 After obtaining a reviewed source revision, run the same install command.
 The manifest records hashes for owned files, including third-party notices.
 An unchanged installation updates repeatably; unrelated files are retained.

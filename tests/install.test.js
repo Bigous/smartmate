@@ -4,6 +4,8 @@ import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, realpathS
 import { tmpdir } from "node:os";
 import { join, dirname, basename } from "node:path";
 import { install, uninstall } from "../scripts/install.mjs";
+import { install as applyPackage, readManifest } from "../mods/smart-mate-update/install-core.mjs";
+import { findUpdate } from "../mods/smart-mate-update/releases.mjs";
 
 test("installation is repeatable and preserves unrelated or modified files", () => {
   const home = mkdtempSync(join(tmpdir(), "smartmate-install-test-"));
@@ -44,4 +46,52 @@ test("installation is repeatable and preserves unrelated or modified files", () 
     assert.ok(basename(home).startsWith("smartmate-install-test-"));
     rmSync(home, { recursive: true });
   }
+});
+
+test("applying a published revision reuses the installed config and rejects stale or edited layouts", () => {
+  const home = mkdtempSync(join(tmpdir(), "smartmate-update-test-"));
+  const base = "a".repeat(40), head = "b".repeat(40), sourceRoot = process.cwd();
+  try {
+    const config = {sshHosts:{demo:"personal-alias"}, previewProfiles:[]};
+    applyPackage(home,config,{sourceRoot,revision:{commit:base,tag:"v0.1.0"}});
+    const options = {sourceRoot,expectedRevision:base,revision:{commit:head,tag:"v0.2.0"}};
+    const layoutPath = join(home,"layouts/smart-mate.json");
+    const original = readFileSync(layoutPath);
+    writeFileSync(layoutPath,"local edit");
+    assert.throws(()=>applyPackage(home,null,options),/Local modification/);
+    assert.equal(readManifest(home).revision.commit,base);
+    writeFileSync(layoutPath,original);
+    applyPackage(home,null,options);
+    assert.deepEqual(JSON.parse(readFileSync(layoutPath)).children[0].content.props,config);
+    assert.equal(readManifest(home).revision.tag,"v0.2.0");
+    assert.throws(()=>applyPackage(home,null,options),/installed version changed/);
+  } finally {
+    assert.equal(realpathSync(dirname(home)),realpathSync(tmpdir()));
+    assert.ok(basename(home).startsWith("smartmate-update-test-"));
+    rmSync(home,{recursive:true});
+  }
+});
+
+test("release discovery hides current and divergent revisions and reads paged commit summaries",async()=>{
+  const base = "a".repeat(40), head = "b".repeat(40), tag = "v0.2.0";
+  const installed = {commit:base,tag:"v0.1.0"};
+  let status = "ahead";
+  const paths = [];
+  const request = async path => {
+    paths.push(path);
+    if (path === "/releases/latest") return {tag_name:tag};
+    if (path === "/commits/"+tag) return {sha:head};
+    const page = path.endsWith("page=1");
+    return {status,behind_by:0,ahead_by:2,total_commits:2,commits:[
+      {sha:(page?"c":"d").repeat(40),commit:{message:page?"Oldest\nDetails":"Newest"}},
+    ]};
+  };
+  const update = await findUpdate(installed,request);
+  assert.deepEqual(update.latest,{tag,commit:head});
+  assert.deepEqual(update.commits.map(commit=>commit.subject),["Newest","Oldest"]);
+  assert.ok(paths.some(path=>path.endsWith("page=2")));
+  assert.equal(await findUpdate({commit:head},request),null);
+  status = "diverged";
+  assert.equal(await findUpdate(installed,request),null);
+  assert.equal(await findUpdate(installed,async()=>null),null);
 });

@@ -14,10 +14,12 @@ Upstream license: Apache License 2.0; the unchanged license text is included in
 Distributed material:
 
 - mods/smart-mate-files/main.js derives from defaults/mods/files/main.js.
-  SmartMate changed asset paths and added clicked-entry context-menu integration
-  and path helpers. The modified source carries a prominent change notice.
+  SmartMate changed asset paths and added clicked-entry context-menu integration,
+  file-type icons, and Git status colors. The modified source carries a prominent change notice.
 - mods/smart-mate-files/{chevron-down,chevron-right,file,folder}.svg are unchanged
   native Files icons from the same pinned source.
+- mods/smart-mate-changes/main.js derives from defaults/mods/changes/main.js.
+  Its module includes the Apache-2.0 license and records SmartMate's changes.
 - mods/smart-mate-chrome/search.svg matches the native workspace-chrome icon.
 - mods/smart-mate-chrome/{win-close,win-max,win-min,win-restore}.svg match the
   native tabs window-control icons.
@@ -32,7 +34,8 @@ The upstream license text has been preserved without filling its illustrative
 copyright-owner placeholders with an invented owner. The cited source files
 contained no additional per-file copyright notice to remove or replace.
 
-Each affected installed module includes NOTICE.md, LICENSE-APACHE-2.0.txt and LICENSE-LUCIDE-FEATHER.txt.
+Each affected installed module includes an attribution notice and the applicable
+license files. Files and Chrome also include the upstream glyph notices.
 Keep those files when copying a module independently of the repository.
 
 ## Runtime dependencies and design references

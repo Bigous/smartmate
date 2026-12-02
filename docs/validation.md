@@ -1,5 +1,33 @@
 # Validation and evidence
 
+## Release update workflow — 2026-12-02
+
+- A disposable Windows app displayed the toolbar update button and comparison
+  dialog using a fixture release response. The real release endpoint returned
+  no available stable release when checked.
+- A detached installer fetched an actual tagged fixture checkout, verified its
+  commit, preserved the personal layout configuration and recorded the new
+  revision. Checking again returned no offer. The fixture used a local Git
+  transport and mocked GitHub responses.
+- Installer tests cover a conflicting layout, an out-of-date apply request and
+  the commit log across multiple comparison pages.
+
+## High-priority layout increment — 2026-12-02
+
+- A disposable Windows app rendered two split panes. The accent border moved
+  between them through the native directional focus command. The same app
+  rendered Files status and icons and the Changes groups and partial staging
+  indicator with a real fixture Git worktree.
+- The Git regression test commits an indexed revision while preserving a
+  later unstaged edit and an untracked file. Task panel callbacks exercise
+  collapse and selected-task artifact routing.
+- A Debian WSL fixture checks delivery commit ancestry. Node tests compare
+  new commits, changed check results, and attachment hashes, including
+  unavailable evidence. Delivery baselines advance only with **Mark delivery reviewed**.
+- This increment was exercised in a disposable app and fixture worktree.
+  Physical pointer interaction and a live remote delivery review were not
+  part of this run.
+
 ## Current status
 
 Gallery assets were prepared from real source and an isolated fictional native

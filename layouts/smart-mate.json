@@ -91,7 +91,15 @@
                   "id": "smart-mate-terminals",
                   "type": "block",
                   "content": {
-                    "tab": "active"
+                    "tab": "active",
+                    "pane": {
+                      "gap": 4,
+                      "radius": 6,
+                      "background": "background",
+                      "lone": false,
+                      "border": { "width": 1, "color": "border" },
+                      "focus": { "width": 1, "color": "accent" }
+                    }
                   }
                 },
                 {
@@ -128,7 +136,7 @@
                           "id": "changes",
                           "type": "block",
                           "content": {
-                            "mod": "changes"
+                            "mod": "smart-mate-changes"
                           }
                         },
                         {

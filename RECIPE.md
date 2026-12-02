@@ -72,7 +72,8 @@ Firstmate coordinator and is not evidence that every integration was exercised.
   or folder to copy its relative/full host path or Open in VSCode. These actions
   target the clicked entry, not whichever file was previously previewed.
 - Editor supports small UTF-8 edits with draft retention, expected hashes,
-  backups and conflict refusal. Changes remains the native Git view. Review
+  backups and conflict refusal. Changes uses an owned native Git view with
+  separate index and working tree diffs, explicit staging, and index-only commits. Review
   prepares revision-bound local notes; it does not publish a GitHub review.
 - Artifacts and task details use the same report/native/preview/data component.
   Artifacts preserves the inspected task, associates a fresh focused worker or

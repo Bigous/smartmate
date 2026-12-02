@@ -120,6 +120,9 @@ below describe historical implementation, not the current navigation design.
 
 ## Recommended next step
 
+See [Next improvements](../next-improvements.md) for the layout backlog and
+implementation status of the highest-benefit items.
+
 The user-requested task-workspace extensions are now implemented in separate
 tested commits: consolidated homes, historical ledger, task resources,
 Core-owned runbooks and verified application previews. Files also gained

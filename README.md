@@ -19,8 +19,9 @@ It demonstrates the interface, not production work or AI execution.
 | --- | --- |
 | Tasks | Official Firstmate groups, scoped search/projects, dependencies, Inbox, guarded captain-hold replies, catch-up and history. |
 | Attention | Current decisions and recently inspected failed checks/jobs; stale observations stay explicit. |
-| Code | Files context menu for paths/VS Code, Git-aware filename search and a conflict-aware small-file editor. |
-| Review and delivery | Local revision-bound drafts, recorded PR/current checks and a combined delivery-evidence summary. |
+| Code | File-type icons and Git status in Files, separate staged and working tree diffs, explicit staging, Git-aware filename search and a conflict-aware small-file editor. |
+| Updates | A toolbar button appears for newer published releases and opens a commit log and an explicit install action. |
+| Review and delivery | Local revision-bound drafts, recorded PR/current checks, and new commits, check outcomes, and artifact changes since the last marked delivery review. |
 | Data and artifacts | Task-bound DBX receipts, reports, native file paths and verified PNG/text previews. |
 | Operations | Explicitly configured Core-owned runbooks and verified routes to existing application previews. |
 | Daily navigation | Favorites/recent items, connection diagnostics, workspace view preferences, compact cards and task-list keyboard paths. |
@@ -65,6 +66,9 @@ host/home values are placeholders and must be replaced with observed values.
 
 ## Main entry points
 
+- **Tasks** opens details beside the terminal, with worker, VS Code, PR, and
+  artifact actions for the selected task. Collapse the panel to return space
+  to the terminal. Split panes use the active theme's focus and border colors.
 - **Tasks → Attention center / Favorites / Recent** for pending work and saved
   tasks/applications. **More…** contains history, connection diagnostics, view
   preferences and keyboard help.

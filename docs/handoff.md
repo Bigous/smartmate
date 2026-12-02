@@ -20,6 +20,14 @@ tenant or test-PR publication destination was selected; do not infer those targe
 
 ## Current implementation
 
+On 2026-12-02 the five high-priority items in
+[Next improvements](../next-improvements.md) were implemented in source:
+theme-based pane focus, collapsible task details with worktree and artifact
+actions, Files status colors and icons, explicit Changes staging, and
+delivery comparison against an explicitly reviewed baseline. Native focus and
+Git panels were exercised in a disposable Windows app. See
+[validation](validation.md) for the remaining live-interaction boundaries.
+
 Publication preparation was subsequently reviewed in a clean source/app home.
 Read docs/publication-review.md and docs/installation.md. The final candidate
 passed 42 Node tests, all eight installed-module native checks, fresh Windows

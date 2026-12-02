@@ -1,8 +1,10 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Editor, EditorState, ScrollHandle } from "gpui-base";
-import { props, theme, run, shared, setShared, nextCommand, checking, spaces, focused, machines, openOverlay, exec, appHome, layout, window } from "herdr";
+import { props, theme, run, shared, setShared, nextCommand, checking, spaces, panes, terminals, focused, machines, openOverlay, exec, appHome, layout, window } from "herdr";
 import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl, filterTasks, sourceIdentity, reviewBaseline, catchupChanges, consolidatedHomes, artifactTaskFor, attentionItems, rememberEntry, connectionHealth } from "./model.js";
 import { firstmateAction } from "./operations.js";
+import { deliveryObservation, deliveryDifferences } from "./delivery-delta.js";
+import { resolveTarget } from "./target.js";
 
 const labels = { working:"Working", parked:"Validation gate", paused:"Paused", done:"Done reported",
   blocked:"Blocked", failed:"Failed", idle:"Idle", unknown:"Unknown" };
@@ -596,25 +598,30 @@ export default class SmartMateBoard extends View {
       });
   }
   deliveryKey(row,source){return JSON.stringify([this.resourceKey(row,source),this.reviewKey(row,source),source?.session]);}
+  deliveryReviewKey(row,source){return JSON.stringify([sourceIdentity(source),source?.session,row.id,row.generation,row.worktree]);}
   async refreshDelivery(row,cx){
     if(this.actionBusy)return;
     const source=this.source(),key=this.deliveryKey(row,source);this.actionBusy=true;
+    const baseline=(shared("smartmate.deliveryReviews")??{})[this.deliveryReviewKey(row,source)];
     const result={key,errors:{},at:Date.now()};this.deliveryMessage="Reading Git, PR, validation, resources and jobs…";cx.notify();
     const current=()=>sourceIdentity(source)===sourceIdentity(this.source())&&this.selected===row.id&&taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),this.source()).rows.some(item=>this.deliveryKey(item,this.source())===key);
     try{
-      for(const [section,request] of [["git",{action:"delivery_git",root:row.worktree}], ["review",{action:"review_evidence",url:row.pr??null,recorded_head:row.prHead??null}], ["resources",{action:"resources",root:row.worktree}], ["jobs",{action:"runbook_list"}]]){
+      for(const [section,request] of [["git",{action:"delivery_git",root:row.worktree,base:baseline?.head??null}], ["review",{action:"review_evidence",url:row.pr??null,recorded_head:row.prHead??null}], ["resources",{action:"resources",root:row.worktree}], ["jobs",{action:"runbook_list"}]]){
         if(!current())throw new Error("Task changed. Reopen the delivery summary.");
         try{const value=await firstmateAction(source,{...request,task:row.id,generation:row.generation},()=>this.source());result[section]=value[section];}
         catch(error){result.errors[section]=error.message;}
       }
       if(!current())throw new Error("Task changed during delivery read.");
-      this.delivery=result;this.deliveryMessage="Delivery evidence refreshed. Completion is not inferred.";
+      result.at=Date.now();this.delivery=result;this.deliveryMessage="Delivery evidence refreshed. Completion is not inferred.";
       this.observeTask(row,{...(result.review?{validationFailed:Boolean(result.review.pr?.counts?.failed||["failed","failure","error"].includes(result.review.validation?.state))}:{}),...(Array.isArray(result.jobs)?{failedJobs:result.jobs.filter(job=>job.root===row.worktree&&job.state.stage==="failed").map(job=>job.id)}:{})});
     }catch(error){this.deliveryMessage=error.message;}finally{this.actionBusy=false;cx.notify();}
   }
   deliveryView(row,config,t){
     const result=this.delivery?.key===this.deliveryKey(row,config)?this.delivery:null;
     const stale=!result||Date.now()-result.at>=90000,git=result?.git,pr=result?.review?.pr;
+    const reviewKey=this.deliveryReviewKey(row,config);
+    const baseline=(shared("smartmate.deliveryReviews")??{})[reviewKey];
+    const observation=result?deliveryObservation(result):null;
     const field=(label,value)=>v_flex().gap(3).flex_none().child(div().text_size(10).text_color(t.muted).child(label)).child(div().text_size(11).whitespace_normal().child(value));
     return v_flex().px(12).pb(12).gap(9).flex_1().min_h(0).overflow_y_scrollbar()
       .child(this.button("delivery-back","← Back to task",(_e,cx)=>{this.mode="tasks";cx.notify();},t))
@@ -622,6 +629,20 @@ export default class SmartMateBoard extends View {
       .child(this.button("delivery-refresh","Refresh delivery evidence",(_e,cx)=>cx.spawn(taskCx=>this.refreshDelivery(row,taskCx)),t).disabled(this.actionBusy))
       .child(div().text_size(11).text_color(t.muted).whitespace_normal().child(this.deliveryMessage??"Read the current evidence explicitly. No run, publication or merge is triggered."))
       .child(field("OBSERVATION",result?(stale?"Stale · ":"Recent · ")+new Date(result.at).toISOString():"Not read yet"))
+      .when(Boolean(observation),el=>el
+        .child(field("SINCE LAST DELIVERY REVIEW",deliveryDifferences(baseline,observation,git).join("\n")))
+        .child(this.button("delivery-reviewed","Mark delivery reviewed",(_e,cx)=>{
+          const source=this.source();
+          if(this.delivery!==result||this.selected!==row.id||Date.now()-result.at>=90000||
+            !taskBoard(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),source).rows.some(item=>this.deliveryKey(item,source)===result.key))return;
+          const reviews=shared("smartmate.deliveryReviews")??{};
+          const prior=reviews[reviewKey];
+          const saved={...observation,head:observation.head??prior?.head??null,
+            checks:observation.checks??prior?.checks??null,pr:observation.checks?observation.pr:prior?.pr??null,
+            artifacts:observation.artifacts??prior?.artifacts??null};
+          setShared("smartmate.deliveryReviews",Object.fromEntries([...Object.entries(reviews).filter(([id])=>id!==reviewKey),[reviewKey,saved]].slice(-24)));
+          cx.notify();
+        },t).disabled(stale||!(observation?.head||observation?.checks||observation?.artifacts))))
       .child(field("GIT",git?git.branch+" · "+git.head+" · "+git.changed+" changed path(s)":"Unknown / unavailable"))
       .when(Boolean(git),el=>el.child(field("WORKTREE CHANGES",git.paths.join("\n")||"No changed paths observed")))
       .when(Boolean(git?.truncated),el=>el.child(field("LIMIT","Only the first 80 changed paths are shown.")))
@@ -686,6 +707,28 @@ export default class SmartMateBoard extends View {
     },t).disabled(!address).tooltip(address?"Focus this task's freshly verified Core worker":"No matching live Core worker verified");
   }
 
+  async openTaskWorktree(row,config,cx) {
+    this.worktreeLaunch=null;
+    try {
+      const source=this.source(),snapshot=shared("smartmate.snapshot");
+      const board=taskBoard(shared("smartmate.fleetSnapshot"),snapshot,source);
+      const current=board.rows.find(item=>item.id===row.id&&item.generation===row.generation&&item.worktree===row.worktree);
+      if(sourceIdentity(source)!==sourceIdentity(config)||source?.session!==config.session||!current||this.selected!==row.id)
+        throw new Error("Task selection changed.");
+      const terminal=boardAddress(current,snapshot,source);
+      const matches=terminal?panes().filter(item=>item.terminal===terminal):[];
+      if(matches.length!==1)throw new Error("A unique live worker pane is required.");
+      const pane=matches[0],allSpaces=spaces();
+      const space=allSpaces.find(item=>item.machine===source.machine&&item.tabs.some(tab=>tab.id===pane.tab));
+      const target=resolveTarget({focus:{space:space?.id,tab:pane.tab,pane:pane.pane,terminal},spaces:allSpaces,panes:matches,
+        machines:machines(),terminals:terminals(),snapshot},props()??{});
+      if(target.taskId!==row.id||target.folder!==row.worktree)throw new Error("Worker worktree identity changed.");
+      const result=await exec("node",[`${appHome()}/mods/smart-mate-board/launch-code.mjs`,target.command,...target.args],{timeout:15000});
+      if(result.code!==0)throw new Error("VS Code launcher failed.");
+    }catch(error){this.worktreeLaunch={key:this.deliveryReviewKey(row,config),message:error.message};}
+    finally{cx.notify();}
+  }
+
   detail(row,board,config,t) {
     const field=(label,value)=>v_flex().gap(3).flex_none().min_w(0)
       .child(div().text_size(10).text_color(t.dim).child(label))
@@ -693,14 +736,24 @@ export default class SmartMateBoard extends View {
     const section=(label,content)=>v_flex().gap(5).p(10).rounded(5).bg(t.chrome).flex_none().min_w(0)
       .child(div().text_size(10).font_semibold().text_color(t.muted).child(label)).child(content);
     return v_flex().id("smartmate-task-detail").px(12).pb(12).gap(10).flex_1().min_h(0).overflow_y_scrollbar()
-      .child(this.button("smartmate-task-back","← Back to tasks",(_event,cx)=>{this.selected=null;cx.notify();},t))
+      .child(h_flex().gap(6).flex_wrap()
+        .child(this.button("smartmate-task-back","← Back to tasks",(_event,cx)=>{this.selected=null;cx.notify();},t))
+        .child(this.button("task-collapse","Collapse task panel",()=>run("smart-mate-chrome.tasks"),t)))
       .child(div().text_size(14).font_semibold().whitespace_normal().child(row.title))
       .child(div().text_size(10).text_color(t.muted).whitespace_normal().child(row.id))
       .child(h_flex().gap(6).flex_wrap().children([
         this.worker(row,config,t),
+        this.button("task-open-worktree","Open in VS Code",(_e,cx)=>cx.spawn(taskCx=>this.openTaskWorktree(row,config,taskCx)),t)
+          .disabled(!boardAddress(row,shared("smartmate.snapshot"),config)),
+        this.button("task-copy-worktree","Copy worktree path",(_e,cx)=>cx.write_to_clipboard(row.worktree),t).disabled(!row.worktree),
+        this.button("task-open-artifacts","Open artifacts",(_e,cx)=>{
+          setShared("smartmate.artifactIntent",{id:Date.now()+"-detail",preferTask:true});
+          setShared("smartmate.taskView","artifacts");cx.notify();
+        },t),
         this.button("task-pin",this.isPinned(row)?"Unpin task":"Pin task",(_e,cx)=>{this.remember(row,"task",null,true);cx.notify();},t),
         this.button("smartmate-copy-task","Copy task ID",(_event,cx)=>cx.write_to_clipboard(row.id),t),
       ]).when(Boolean(safePrUrl(row.pr)),el=>el.child(this.button("smartmate-task-pr","Open PR",(_event,cx)=>cx.open_url(safePrUrl(row.pr)),t))))
+      .when(this.worktreeLaunch?.key===this.deliveryReviewKey(row,config),el=>el.child(div().text_size(11).text_color(t.blocked).whitespace_normal().child(this.worktreeLaunch.message)))
       .child(this.button("task-delivery","Delivery summary",(_e,cx)=>{this.mode="delivery";this.deliveryMessage="";cx.notify();},t))
       .child(this.button("task-history","History",(_e,cx)=>{this.mode="history";this.selected=null;cx.spawn(taskCx=>this.loadHistory(row,taskCx));cx.notify();},t))
       .when(Boolean(row.reason),el=>el.child(div().text_size(11).text_color(t.blocked).whitespace_normal().child(row.reason)))

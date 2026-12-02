@@ -12,6 +12,11 @@ class DeliveryTests(unittest.TestCase):
    module.task_context=lambda home,request: ({},{},root)
    data=module.delivery_execute(root,{})["git"]
    self.assertEqual(data["changed"],1);self.assertIn("demo.txt",data["paths"][0]);self.assertEqual((root/"demo.txt").read_text(),"after");self.assertEqual(len(data["head"]),40)
+   for args in (["add","demo.txt"],["-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-qm","next revision"]):subprocess.run(["git","-C",directory,*args],check=True)
+   delta=module.delivery_execute(root,{"base":data["head"]})["git"]
+   self.assertEqual(delta["base"],data["head"]);self.assertEqual(len(delta["commits"]),1)
+   self.assertTrue(delta["commits"][0].endswith(" next revision"))
+   self.assertIsNone(module.delivery_execute(root,{"base":"0"*40})["git"]["commits"])
  def test_missing_task_worktree_is_explicit(self):
   module.task_context=lambda home,request: ({},{},None)
   with self.assertRaisesRegex(ValueError,"No current worktree"):module.delivery_execute(pathlib.Path('/'),{})

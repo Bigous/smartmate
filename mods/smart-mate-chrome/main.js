@@ -1,7 +1,7 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, focused, machines, terminals, shared, props, theme, run, layout,
-  openOverlay, checking, nextCommand, setShared, setWindowTitle, window, settings } from "herdr";
+  openOverlay, checking, nextCommand, setShared, setWindowTitle, window, settings, exec, appHome, readTextFile } from "herdr";
 import { resolveTarget } from "./target.js";
 import { taskSource, sourceIdentity, attentionSummary, logicalPanel } from "./tasks.js";
 
@@ -19,6 +19,9 @@ export default class SmartMateChrome extends View {
     this.autoCollapsed=Boolean(shared("smartmate.sidebarAuto"));
     this.manualSidebar=Boolean(shared("smartmate.sidebarManual"));
     setWindowTitle("SmartMate");
+    this.updateDue=0;
+    cx.timer.every(1500,timerCx=>this.checkForUpdate(timerCx));
+    this.checkForUpdate(cx);
     cx.timer.every(500,timerCx=>{this.workspacePreferences();this.responsive();timerCx.notify();});
     if(find(layout(),"panel-body")?.active==="tools"&&shared("smartmate.toolSection")==="artifacts"){
       setShared("smartmate.taskView","artifacts");
@@ -33,9 +36,42 @@ export default class SmartMateChrome extends View {
         run("smart-mate-board.diagnostics");
       }
       if(command==="sidebar")this.sidebar();
+      if(command==="update")this.showUpdate();
       if(command==="motion")setShared("smartmate.reducedMotion",!shared("smartmate.reducedMotion"));
       taskCx.notify();
     }});
+  }
+  showUpdate(){
+    const candidate=this.availableUpdate;
+    if(!candidate||candidate.latest.commit===shared("smartmate.updateApplied"))return;
+    openOverlay({mod:"smart-mate-update",kind:"dialog",modal:true,width:0.55,height:0.65,props:{candidate}});
+  }
+  checkForUpdate(cx){
+    if(this.updateChecking)return;
+    const now=Date.now(), due=now>=this.updateDue;
+    const pending=shared("smartmate.updateRequest");
+    if(!due&&(!pending||pending.head===shared("smartmate.updateApplied")))return;
+    this.updateChecking=true;
+    if(due)this.updateDue=now+30*60*1000;
+    cx.spawn(async taskCx=>{
+      try{
+        if(pending){
+          const bytes=await readTextFile(appHome()+"/.smartmate-update.json");
+          const receipt=bytes?JSON.parse(bytes):null;
+          if(receipt?.request===pending.id&&receipt.stage==="done"){
+            this.availableUpdate=null;
+            setShared("smartmate.updateApplied",pending.head);
+          }
+          if(now-pending.at>180000&&shared("smartmate.updateRequest")?.id===pending.id)setShared("smartmate.updateRequest",null);
+        }
+        if(!due)return;
+        const result=await exec("node",[appHome()+"/mods/smart-mate-update/update.mjs","check"],{timeout:60000});
+        if(result.code===0){
+          this.availableUpdate=JSON.parse(result.stdout);
+        }
+      }catch{ /* Keep the previous result during a transient lookup failure. */ }
+      finally{this.updateChecking=false;taskCx.notify();}
+    });
   }
   workspacePreferences(){
     const key=focused()?.space;if(!key)return;
@@ -149,6 +185,11 @@ export default class SmartMateChrome extends View {
         .on_mouse_down("left",stop)
         .on_click(()=>{if(target){setShared("smartmate.editorRequest",target);run("smart-mate-context.open");}})
         .child(svg("mods/smart-mate-chrome/code.svg").size(14)).when(this.width>950,el=>el.child("VS Code")))
+      .when(Boolean(this.availableUpdate)&&this.availableUpdate.latest.commit!==shared("smartmate.updateApplied"),el=>el.child(
+        h_flex().id("smartmate-update-available").h(27).px(8).flex_none().items_center().rounded(5).cursor_pointer()
+          .bg(t.accent).text_color(t.background).text_size(11).font_semibold()
+          .tooltip("SmartMate " + this.availableUpdate.latest.tag + " is available").accessibility_label("SmartMate update available")
+          .on_mouse_down("left",stop).on_click(()=>this.showUpdate()).child("Update")))
       .when(Boolean(w?.buttons),el=>el.child(div().w(8).flex_none())
         .child(windowButton("smartmate-window-minimize","Minimize","win-min","window.minimize"))
         .child(windowButton("smartmate-window-maximize",w?.maximized?"Restore":"Maximize",w?.maximized?"win-restore":"win-max","window.maximize"))
