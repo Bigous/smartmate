@@ -1,8 +1,8 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, focused, machines, terminals, shared, props, theme, run, layout,
-  openOverlay, checking, nextCommand, setShared, setWindowTitle, window, settings, exec, appHome, readTextFile } from "herdr";
-import { resolveTarget } from "./target.js";
+  openOverlay, checking, nextCommand, setShared, setWindowTitle, window, settings, exec, appHome, readTextFile, home } from "herdr";
+import { resolveEditorTarget } from "./target.js";
 import { taskSource, sourceIdentity, attentionSummary, logicalPanel } from "./tasks.js";
 
 function find(node,id) { if(!node)return null;if(node.id===id)return node;for(const child of node.children??[]){const result=find(child,id);if(result)return result;} }
@@ -141,8 +141,8 @@ export default class SmartMateChrome extends View {
     const attention=attentionSummary(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),source,shared("smartmate.attentionSeen")??{});
     const stop=(_event,cx)=>cx.stop_propagation();
     const lightsPadding=w?.platform==="macos"&&!w.fullscreen?76/settings().zoom:0;
-    let target;
-    try{target=resolveTarget({focus:focused(),spaces:spaces(),panes:panes(),machines:machines(),terminals:terminals(),snapshot:shared("smartmate.snapshot")},props()??{});}catch{}
+    let target, unavailable;
+    try{target=resolveEditorTarget({focus:focused(),spaces:spaces(),panes:panes(),machines:machines(),terminals:terminals(),snapshot:shared("smartmate.snapshot"),localHome:home},props()??{});}catch(error){unavailable=error.message;}
     const action=(id,label,icon,callback,on=false,iconOnly=false)=>h_flex().id(id).h(28).px(compact||iconOnly?6:8).gap(5).flex_none().items_center().rounded(5)
       .bg(on?t.selected:t.chrome).text_color(on?t.foreground:t.muted).text_size(11.5)
       .hover(el=>el.bg(t.hover).text_color(t.foreground)).tooltip(label).accessibility_label(label)
@@ -180,8 +180,8 @@ export default class SmartMateChrome extends View {
       .child(div().w(1).h(16).mx(4).bg(t.border))
       .child(h_flex().id("smartmate-vscode").h(28).px(9).gap(5).flex_none().items_center().rounded(5).text_size(11.5)
         .bg(target?t.selected:t.chrome).text_color(target?t.accent:t.dim).disabled(!target)
-        .tooltip(target?`Open ${target.folder} on ${target.alias}`:"Select a connected remote worker")
-        .accessibility_label("Open selected worktree in VS Code")
+        .tooltip(target?`Open ${target.folder}${target.alias?" on "+target.alias:""} in VS Code`:unavailable)
+        .accessibility_label("Open selected space folder or remote worktree in VS Code")
         .on_mouse_down("left",stop)
         .on_click(()=>{if(target){setShared("smartmate.editorRequest",target);run("smart-mate-context.open");}})
         .child(svg("mods/smart-mate-chrome/code.svg").size(14)).when(this.width>950,el=>el.child("VS Code")))

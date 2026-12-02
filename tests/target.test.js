@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveTarget, sameTarget, fileAction, argumentChunks } from "../src/context.js";
+import { resolveEditorTarget, resolveTarget, sameTarget, fileAction, argumentChunks } from "../src/context.js";
 
 function fixture() {
   return {
@@ -11,6 +11,26 @@ function fixture() {
   };
 }
 const config = { sshHosts: { executor: "dev-ssh" }, launcher: "/Applications/VS Code/bin/code" };
+
+test("the VS Code action opens the local space folder independently of the focused pane", () => {
+  const model = fixture();
+  for (const folder of ["C:\\Projects\\Ação & files", "\\\\server\\share\\project", "/home/me/Ação & files"]) {
+    const local = {id:"local-1",machine:null,folder};
+    model.spaces = [local,{...local,id:"local-2"}];
+    model.focus = {space:local.id,pane:null};
+    const target = resolveEditorTarget(model,config);
+    assert.deepEqual(target.args,["--new-window",folder]);
+    assert.equal(target.command,config.launcher);
+    model.focus.space = "local-2";
+    assert.equal(sameTarget(target,resolveEditorTarget(model,config)),false);
+  }
+  model.spaces[1].folder = "relative-folder";
+  assert.throws(()=>resolveEditorTarget(model,config),/absolute folder/);
+  model.spaces[1].folder = "";
+  model.localHome = () => "/home/me";
+  assert.deepEqual(resolveEditorTarget(model,config).args,["--new-window","/home/me"]);
+  assert.deepEqual(resolveEditorTarget(fixture(),config),resolveTarget(fixture(),config));
+});
 
 test("passes the live folder and launcher as separate arguments, preserving special characters", () => {
   const model = fixture();

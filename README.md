@@ -69,6 +69,8 @@ host/home values are placeholders and must be replaced with observed values.
 - **Tasks** opens details beside the terminal, with worker, VS Code, PR, and
   artifact actions for the selected task. Collapse the panel to return space
   to the terminal. Split panes use the active theme's focus and border colors.
+- **VS Code** opens the selected local space folder or the verified remote
+  worktree over SSH.
 - **Tasks → Attention center / Favorites / Recent** for pending work and saved
   tasks/applications. **More…** contains history, connection diagnostics, view
   preferences and keyboard help.

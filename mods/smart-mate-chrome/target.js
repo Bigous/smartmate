@@ -1,5 +1,25 @@
 // Generated from src/context.js by scripts/build.mjs.
 // Pure context resolution: never execute a command or guess a remote host.
+function editorLauncher(config) {
+  const launcher = config.launcher ?? "code";
+  if (typeof launcher !== "string" || !launcher.trim() || /[\x00-\x1f\x7f]/.test(launcher)) {
+    throw new Error("Configure a local VS Code executable.");
+  }
+  return launcher;
+}
+
+export function resolveEditorTarget(model, config = {}) {
+  const space = model.spaces.find(item => item.id === model.focus?.space);
+  if (!space) throw new Error("Select a space.");
+  if (space.machine !== null) return resolveTarget(model, config);
+  const folder = space.folder === "" ? model.localHome?.() : space.folder;
+  if (typeof folder !== "string" || /[\x00-\x1f\x7f]/.test(folder) ||
+      !/^(?:\/|[A-Za-z]:[\\/]|\\\\[^\\]+\\[^\\]+)/.test(folder)) {
+    throw new Error("The local space has no absolute folder.");
+  }
+  return { machine: null, space: space.id, folder, command: editorLauncher(config), args: ["--new-window", folder] };
+}
+
 export function resolveTarget({ focus, spaces, panes, machines, terminals = [], snapshot }, config = {}) {
   if (!focus?.terminal || !focus.pane) throw new Error("Select a worker terminal.");
   const space = spaces.find(item => item.id === focus.space);
@@ -44,10 +64,7 @@ export function resolveTarget({ focus, spaces, panes, machines, terminals = [], 
   if (typeof alias !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(alias)) {
     throw new Error("Configure an SSH alias for this executor.");
   }
-  const launcher = config.launcher ?? "code";
-  if (typeof launcher !== "string" || !launcher.trim() || /[\x00-\x1f\x7f]/.test(launcher)) {
-    throw new Error("Configure a local VS Code executable.");
-  }
+  const launcher = editorLauncher(config);
   return {
     machine: space.machine, terminal: focus.terminal, folder, alias, taskId, home,
     command: launcher,
@@ -56,7 +73,7 @@ export function resolveTarget({ focus, spaces, panes, machines, terminals = [], 
 }
 
 export function sameTarget(left, right) {
-  return left.machine === right.machine && left.terminal === right.terminal
+  return left.machine === right.machine && left.space === right.space && left.terminal === right.terminal
     && left.folder === right.folder && left.alias === right.alias
     && left.command === right.command && left.taskId === right.taskId && left.home === right.home;
 }

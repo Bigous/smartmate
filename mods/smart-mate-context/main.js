@@ -1,12 +1,12 @@
 import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { focused, spaces, panes, machines, props, theme, exec, checking, nextCommand, shared, terminals, setShared, appHome, readTextFile, window } from "herdr";
-import { resolveTarget, sameTarget } from "./target.js";
+import { focused, spaces, panes, machines, props, theme, exec, checking, nextCommand, shared, terminals, setShared, appHome, readTextFile, window, home } from "herdr";
+import { resolveEditorTarget, sameTarget } from "./target.js";
 import { sourceIdentity, taskBoard, reviewBaseline, taskSource, taskSources, connectionHealth } from "./tasks.js";
 
 function currentTarget() {
-  return resolveTarget({ focus: focused(), spaces: spaces(), panes: panes(), machines: machines(),
-    terminals: terminals(), snapshot: shared("smartmate.snapshot") }, props());
+  return resolveEditorTarget({ focus: focused(), spaces: spaces(), panes: panes(), machines: machines(),
+    terminals: terminals(), snapshot: shared("smartmate.snapshot"), localHome: home }, props());
 }
 
 export default class SmartMateContext extends View {
@@ -119,11 +119,11 @@ export default class SmartMateContext extends View {
     cx.notify();
     try {
       const latest = currentTarget();
-      if (!sameTarget(displayed, latest)) throw new Error("Worker context changed; review the folder and try again.");
-      // Omit 'on': the editor runs on the client, its folder stays remote.
+      if (!sameTarget(displayed, latest)) throw new Error("Space or worker context changed; review the folder and try again.");
+      // Omit 'on': the editor always runs on the client.
       const result = await exec("node", [`${appHome()}/mods/smart-mate-context/launch-code.mjs`, latest.command, ...latest.args], { timeout: 15000 });
       this.message = result.code === 0
-        ? "VS Code launch requested; verify the host and folder in the editor."
+        ? "VS Code launch requested."
         : `VS Code launcher exited with code ${result.code}.`;
     } catch (error) {
       this.message = String(error.message ?? error);
@@ -141,7 +141,7 @@ export default class SmartMateContext extends View {
     const source=this.source(),health=connectionHealth(source,machines().find(machine=>machine.name===source?.machine),shared("smartmate.snapshot"),shared("smartmate.fleetSnapshot"));
     return h_flex().size_full().min_w(0).px(10).gap(8).items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(10).text_color(t.muted)
       .child(div().size(5).rounded(3).bg(target?t.idle:t.dim))
-      .child(div().flex_none().child(target?.alias??"No remote worker"))
+      .child(div().flex_none().child(target?.alias??(target?"Local space":"No remote worker")))
       .child(div().flex_1().min_w(0).truncate().tooltip(this.message||target?.folder||unavailable||"")
         .child(this.message||target?.folder||unavailable||"Select a worker"))
       .child(div().id("connection-status").max_w(230).truncate().cursor_pointer().accessibility_label("Open connection diagnostics").tooltip(health.label+" · "+health.detail)
