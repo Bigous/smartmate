@@ -12,7 +12,7 @@ function fixture() {
 }
 const config = { sshHosts: { executor: "dev-ssh" }, launcher: "/Applications/VS Code/bin/code" };
 
-test("the VS Code action opens the local space folder independently of the focused pane", () => {
+test("the VS Code action uses the local space folder when there is no terminal cwd", () => {
   const model = fixture();
   for (const folder of ["C:\\Projects\\Ação & files", "\\\\server\\share\\project", "/home/me/Ação & files"]) {
     const local = {id:"local-1",machine:null,folder};
@@ -30,6 +30,22 @@ test("the VS Code action opens the local space folder independently of the focus
   model.localHome = () => "/home/me";
   assert.deepEqual(resolveEditorTarget(model,config).args,["--new-window","/home/me"]);
   assert.deepEqual(resolveEditorTarget(fixture(),config),resolveTarget(fixture(),config));
+});
+
+test("the VS Code action prefers the live local terminal folder to the space startup folder", () => {
+  const model = fixture();
+  const cwd = "C:\\dev\\projects\\smart-mate";
+  model.spaces[0] = {...model.spaces[0],machine:null,folder:"C:\\Users\\fixture"};
+  model.panes[0].cwd=cwd;
+  const target=resolveEditorTarget(model,config);
+  assert.deepEqual(target.args,["--new-window",cwd]);
+  model.panes[0].cwd="C:\\dev\\another-project";
+  assert.equal(sameTarget(target,resolveEditorTarget(model,config)),false);
+  model.panes=[];
+  model.focus={...model.focus,pane:null,cwd};
+  assert.equal(resolveEditorTarget(model,config).folder,cwd);
+  model.focus={space:model.focus.space,pane:null};
+  assert.equal(resolveEditorTarget(model,config).folder,"C:\\Users\\fixture");
 });
 
 test("passes the live folder and launcher as separate arguments, preserving special characters", () => {

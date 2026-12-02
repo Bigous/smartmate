@@ -8,10 +8,15 @@ function editorLauncher(config) {
 }
 
 export function resolveEditorTarget(model, config = {}) {
-  const space = model.spaces.find(item => item.id === model.focus?.space);
+  const focus = model.focus;
+  const space = model.spaces.find(item => item.id === focus?.space);
   if (!space) throw new Error("Select a space.");
   if (space.machine !== null) return resolveTarget(model, config);
-  const folder = space.folder === "" ? model.localHome?.() : space.folder;
+  const pane = focus.pane && focus.terminal
+    ? model.panes.find(item => item.pane === focus.pane && item.terminal === focus.terminal && item.tab === focus.tab)
+    : null;
+  // Spaces keep a startup folder even after the running terminal changes directory.
+  const folder = pane?.cwd || focus.cwd || (space.folder === "" ? model.localHome?.() : space.folder);
   if (typeof folder !== "string" || /[\x00-\x1f\x7f]/.test(folder) ||
       !/^(?:\/|[A-Za-z]:[\\/]|\\\\[^\\]+\\[^\\]+)/.test(folder)) {
     throw new Error("The local space has no absolute folder.");
