@@ -1,6 +1,6 @@
 import { View, div } from "gpui-kit";
 import { v_flex } from "gpui-base";
-import { props, theme, closeOverlay, spaces, panes, appHome, exec } from "herdr";
+import { props, theme, closeOverlay, spaces, panes, appHome, exec, shared } from "herdr";
 import { fileLaunch } from "./launch-target.js";
 
 const choices = [["Copy Relative Path", "relative"], ["Copy Full Path", "full"], ["Open in VSCode", "vscode"]];
@@ -16,7 +16,7 @@ export default class FileMenu extends View {
     if(index===2){
       if(this.busy)return;this.busy=true;
       cx.spawn(async cx=>{try{
-        const action=fileLaunch(props(),spaces(),panes());
+        const action=fileLaunch(props(),spaces(),panes(),shared("smartmate.filesFolder"));
         const result=await exec("node",[`${appHome()}/mods/smart-mate-file-menu/launch-code.mjs`,action.command,...action.args],{timeout:15000});
         if(result.code!==0)throw new Error("VS Code launch failed");closeOverlay(props().overlay);
       }catch(error){this.message=error.message;}finally{this.busy=false;cx.notify();}});return;

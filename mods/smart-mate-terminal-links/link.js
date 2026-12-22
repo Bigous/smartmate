@@ -1,18 +1,32 @@
-import { exec, layout, machines, openOverlay, panes, shared, spaces, terminals } from "herdr";
+import { exec, layout, machines, panes, run, setShared, shared, spaces, terminals } from "herdr";
 import { fileAction, resolveEditorTarget } from "./target.js";
 import { referencePath, sourcePane } from "./reference.js";
+import { openDockedPreview } from "./preview-dock.js";
 
 const remoteCheck = `
-import pathlib, sys
+import json, pathlib, sys
 root, cwd, reference = map(pathlib.Path, sys.argv[1:])
 try:
     file = (cwd / reference).resolve(strict=True)
-    if not file.is_file() or root.resolve(strict=True) not in file.parents:
+    resolved_root = root.resolve(strict=True)
+    if file != resolved_root and resolved_root not in file.parents:
         sys.exit(1)
-    relative = file.relative_to(root.resolve(strict=True))
-    print(root / relative)
+    kind = "directory" if file.is_dir() else "file" if file.is_file() else None
+    if not kind:
+        sys.exit(1)
+    print(json.dumps({"kind": kind, "path": str(root / file.relative_to(resolved_root))}))
 except (OSError, RuntimeError, ValueError):
     sys.exit(1)
+`;
+const localCheck = `
+const fs = require("node:fs");
+const path = require("node:path");
+const [cwd, reference] = process.argv.slice(1);
+const file = path.resolve(cwd, reference);
+const stat = fs.statSync(file);
+const kind = stat.isDirectory() ? "directory" : stat.isFile() ? "file" : null;
+if (!kind) process.exit(1);
+console.log(JSON.stringify({ kind, path: file }));
 `;
 
 export async function handleLink({ link, source }) {
@@ -35,23 +49,27 @@ export async function handleLink({ link, source }) {
   const column = link.column ?? 1;
   if (![line, column].every(value => Number.isSafeInteger(value) && value > 0 && value <= 10000000)) return "pass";
 
-  let action, path;
-  if (target.machine) {
-    const result = await exec("python3", ["-c", remoteCheck, target.folder, source.cwd, reference],
-      { on: target.machine, timeout: 8000 });
-    if (result.code !== 0) throw new Error("File is unavailable inside the clicked worktree.");
-    const latest = resolve();
-    if (JSON.stringify(target) !== JSON.stringify(latest)) {
-      throw new Error("The clicked worktree changed. Click the file reference again.");
-    }
-    path = result.stdout.replace(/\r?\n$/, "");
-    action = fileAction(latest, path, line, column);
-  } else {
-    if (!link.path) return "pass";
-    path = link.path;
-    action = { command: target.command, args: ["--reuse-window", "--goto", `${link.path}:${line}:${column}`] };
+  const result = target.machine
+    ? await exec("python3", ["-c", remoteCheck, target.folder, source.cwd, reference], { on: target.machine, timeout: 8000 })
+    : await exec("node", ["-e", localCheck, source.cwd, reference], { timeout: 8000 });
+  if (result.code !== 0) throw new Error("The clicked file or folder is unavailable.");
+  const latest = resolve();
+  if (JSON.stringify(target) !== JSON.stringify(latest)) {
+    throw new Error("The clicked worktree changed. Click the reference again.");
   }
-  openOverlay({ mod: "smart-mate-preview", kind: "window", key: "smartmate-file-preview",
-    width: 0.88, height: 0.81, props: { root: target.folder, path, machine: target.machine, line: link.line, code: action } });
+  const { kind, path } = JSON.parse(result.stdout);
+  if (typeof path !== "string" || /[\x00-\x1f\x7f]/.test(path)) throw new Error("Invalid clicked path.");
+  if (kind === "directory") {
+    run("pane.focus", { pane: source.pane });
+    setShared("smartmate.filesFolder", { path, pane: source.pane, space: source.space, machine: source.machine });
+    run("layout.select", { stack: "panel-body", child: "files" });
+    run("layout.show", { id: "panel" });
+    return "handled";
+  }
+  if (kind !== "file") return "pass";
+  const action = target.machine ? fileAction(latest, path, line, column)
+    : { command: target.command, args: ["--reuse-window", "--goto", `${path}:${line}:${column}`] };
+  openDockedPreview(source, { root: target.folder, path, machine: target.machine, line: link.line ?? null, code: action },
+    { panes, run, shared, setShared });
   return "handled";
 }

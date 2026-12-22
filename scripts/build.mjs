@@ -31,6 +31,9 @@ export function build() {
   writeFileSync(join(root,"mods/smart-mate-board/actions.py"),"# Generated from src/firstmate_actions.py.\n"+readFileSync(join(root,"src/firstmate_actions.py"),"utf8"));
   for(const mod of ["smart-mate-file-menu","smart-mate-preview"])
     writeFileSync(join(root,"mods",mod,"launch-code.mjs"),readFileSync(join(root,"src/launch-code.mjs")));
+  const previewDock = "// Generated from src/preview-dock.js by scripts/build.mjs.\n" + readFileSync(join(root, "src/preview-dock.js"), "utf8");
+  for (const mod of ["smart-mate-files", "smart-mate-preview", "smart-mate-terminal-links"])
+    writeFileSync(join(root, "mods", mod, "preview-dock.js"), previewDock);
   writeFileSync(join(root,"mods/smart-mate-board/history.py"),"# Generated from src/firstmate_history.py.\n"+readFileSync(join(root,"src/firstmate_history.py"),"utf8"));
   writeFileSync(join(root,"mods/smart-mate-board/resources.py"),"# Generated from src/firstmate_resources.py.\n"+readFileSync(join(root,"src/firstmate_resources.py"),"utf8"));
   writeFileSync(join(root,"mods/smart-mate-board/runbooks.py"),"# Generated from task resource guards and src/firstmate_runbooks.py.\n"+readFileSync(join(root,"src/firstmate_resources.py"),"utf8").split('if __name__=="__main__":')[0]+readFileSync(join(root,"src/firstmate_runbooks.py"),"utf8"));

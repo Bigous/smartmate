@@ -1,8 +1,9 @@
 import { View, div, image } from "gpui-kit";
 import { Editor, EditorState, Input, InputState, TextView, h_flex, v_flex, v_virtual_list } from "gpui-base";
-import { appHome, checking, closeOverlay, exec, props, settings, theme } from "herdr";
+import { appHome, checking, closeOverlay, exec, panes, props, run, settings, shared, theme } from "herdr";
 import { delimitedRows, fileFormat, indentJson, jsonRows } from "./formats.js";
 import { client, readPreview } from "./io.js";
+import { previewRequests } from "./preview-dock.js";
 
 let pinnedSnapshot;
 const language = { ts: "js", tsx: "js", jsx: "js", mjs: "js", mts: "js", md: "markdown", yml: "yaml", log: "txt" };
@@ -17,7 +18,7 @@ function button(id, label, action, disabled = false) {
 
 function editor(text, ext, line) {
   const t = theme();
-  const state = EditorState.new({ value: text, language: language[ext] ?? ext, readonly: true,
+  const state = EditorState.new({ value: text, language: language[ext] ?? ext, readonly: true, soft_wrap: Boolean(line),
     syntax: { keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4,
       type: t.ansi3, number: t.ansi1, constant: t.ansi6 } });
   if (line && line > 0) {
@@ -31,18 +32,38 @@ function editor(text, ext, line) {
 
 export default class FilePreview extends View {
   init(_request, cx) {
-    this.request = props() ?? {};
-    this.format = fileFormat(this.request.path ?? "");
+    this.initial = props() ?? {};
+    this.request = this.initial;
+    this.format = fileFormat(this.initial.path ?? "");
     if (checking()) return;
-    if (!this.request.path) { this.error = "Choose a file from Files or the terminal."; this.ready = true; return; }
     if (pinnedSnapshot) this.pinned = this.prepare(pinnedSnapshot);
+    this.load(this.latestRequest(), cx);
+  }
+
+  latestRequest() {
+    return (this.initial.dockTab && shared(previewRequests)?.[this.initial.dockTab]) || this.initial;
+  }
+
+  load(request, cx) {
+    const format = fileFormat(request.path ?? "");
+    this.release(this.current);
+    Object.assign(this, { request, format, current: null, ready: false, error: null, status: null, busy: false, windows: false });
+    if (!request.path) { this.error = "Choose a file from Files or the terminal."; this.ready = true; return; }
     cx.spawn(async cx => {
       try {
-        if (this.request.snapshot) this.current = this.prepare({ request: this.request, format: this.format, data: this.request.snapshot });
-        else if (this.format.kind === "office") this.windows = (await client("platform")).windows;
-        else this.current = this.prepare({ request: this.request, format: this.format,
-          data: await readPreview(this.request, this.format) });
-      } catch (error) { this.error = error.message; }
+        if (format.kind === "office") {
+          const platform = await client("platform");
+          if (this.request !== request) return;
+          this.windows = platform.windows;
+        } else {
+          const data = request.snapshot ?? await readPreview(request, format);
+          if (this.request !== request) return;
+          this.current = this.prepare({ request, format, data });
+        }
+      } catch (error) {
+        if (this.request !== request) return;
+        this.error = error.message;
+      }
       this.ready = true;
       cx.notify();
     });
@@ -92,17 +113,24 @@ export default class FilePreview extends View {
 
   async openOffice(cx) {
     if (this.busy || !this.windows) return;
+    const { request, format } = this;
     this.busy = true; this.error = null; cx.notify();
     try {
-      if (this.request.machine) {
-        const copy = await readPreview(this.request, this.format);
+      if (request.machine) {
+        const copy = await readPreview(request, format);
+        if (this.request !== request) return;
         await client("open-cache", copy.path.split("/").at(-1));
+        if (this.request !== request) return;
         this.status = "Requested opening a local copy.";
       } else {
-        await client("open-local", this.request.root, this.request.path);
+        await client("open-local", request.root, request.path);
+        if (this.request !== request) return;
         this.status = "Sent to the associated Windows app.";
       }
-    } catch (error) { this.error = error.message; }
+    } catch (error) {
+      if (this.request !== request) return;
+      this.error = error.message;
+    }
     this.busy = false; cx.notify();
   }
 
@@ -114,6 +142,14 @@ export default class FilePreview extends View {
       ], { timeout: 15000 });
       if (output.code !== 0) throw Error("VS Code launch failed. Check the SmartMate launcher configuration.");
     } catch (error) { this.error = error.message; cx.notify(); }
+  }
+
+  dismiss() {
+    const overlay = props()?.overlay;
+    if (overlay) return closeOverlay(overlay);
+    if (!this.request.dockTab) return;
+    const matches = panes().filter(pane => pane.tab === this.request.dockTab && pane.mod === "smart-mate-preview");
+    if (matches.length === 1) run("pane.close", { pane: matches[0].pane });
   }
 
   table(pane, id, t) {
@@ -202,13 +238,15 @@ export default class FilePreview extends View {
       .child(this.body(pane, id, t));
   }
 
-  render() {
+  render(cx) {
+    const latest = this.latestRequest();
+    if (!checking() && latest.id !== this.request.id) this.load(latest, cx);
     const t = theme();
     return v_flex().id("smartmate-file-preview").size_full().p(10).gap(7).bg(t.surface).text_color(t.foreground)
       .child(h_flex().gap(6).items_center()
         .child(div().flex_1().min_w(0).truncate().tooltip(this.request.path ?? "").child(this.request.path ?? "File preview"))
         .when(Boolean(this.request.code), el => el.child(button("preview-code", "Open in VS Code", cx => cx.spawn(cx => this.openCode(cx)))))
-        .child(button("preview-close", "Close", () => closeOverlay(props().overlay))))
+        .when(Boolean(props()?.overlay || this.request.dockTab), el => el.child(button("preview-close", "Close", () => this.dismiss()))))
       .when(!this.ready, el => el.child(div().text_size(12).child("Loading preview…")))
       .when(Boolean(this.error || this.status), el => el.child(div().text_size(12).whitespace_normal()
         .text_color(this.error ? t.blocked : t.muted).child(this.error || this.status)))

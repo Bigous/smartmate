@@ -4,8 +4,9 @@
 // A lazy file browser for the focused pane's folder, with bounded read-only previews.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, focused, exec, watchFolder, theme, window, openOverlay, props } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, theme, window, openOverlay, props, run, shared, setShared } from "herdr";
 import { filePaths } from "./paths.js";
+import { openDockedPreview, previewRequests } from "./preview-dock.js";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
@@ -53,9 +54,17 @@ async function repoStatus(root, on, { after, visiting, urgent, allowInactive }, 
 
 function location() {
   const space = spaces().find(s => s.active), f = focused();
-  const pane = f?.pane ? panes().find(p => p.pane === f.pane) : null;
+  const allPanes = panes();
+  let pane = f?.pane ? allPanes.find(p => p.pane === f.pane) : null;
+  if (pane?.mod === "smart-mate-preview") {
+    const source = shared(previewRequests)?.[pane.tab]?.sourcePane;
+    pane = allPanes.find(item => item.pane === source && item.tab === pane.tab && item.terminal) ?? pane;
+  }
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
-  return { cwd: pane?.cwd || f?.cwd || space?.folder, on, space: space?.id };
+  const request = shared("smartmate.filesFolder");
+  const browse = request?.pane === pane?.pane && request?.space === space?.id
+    && request?.machine === on && typeof request?.path === "string";
+  return { cwd: browse ? request.path : pane?.cwd || f?.cwd || space?.folder, on, space: space?.id, browse };
 }
 const key = () => JSON.stringify(location());
 const PER_FOLDER = 500, TOTAL = 5000;
@@ -251,14 +260,21 @@ export default class Files extends View {
 
   show(path) {
     if (!this.root || !this.current(this.context)) return;
+    const focus = focused();
+    const space = spaces().find(item => item.id === focus?.space);
+    const tab = space?.tabs.find(item => item.id === focus?.tab) ?? space?.tabs.find(item => item.active);
+    const candidates = tab ? panes().filter(pane => pane.tab === tab.id && pane.terminal) : [];
+    const source = candidates.find(pane => pane.pane === focus?.pane)
+      ?? candidates.find(pane => pane.pane === shared(previewRequests)?.[tab.id]?.sourcePane) ?? candidates[0];
+    if (!source) return;
     const { full } = filePaths(this.root, path);
     const config = props() ?? {};
     const alias = this.on && config.sshHosts?.[this.on];
     const code = !this.on || (typeof alias === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(alias))
       ? { command: config.launcher ?? "code", args: ["--reuse-window",
         ...(alias ? ["--remote", "ssh-remote+" + alias] : []), full] } : null;
-    openOverlay({ mod: "smart-mate-preview", kind: "window", key: "smartmate-file-preview",
-      width: 0.88, height: 0.81, props: { root: this.root, path: full, machine: this.on ?? null, code } });
+    openDockedPreview(source, { root: this.root, path: full, machine: this.on ?? null, code },
+      { panes, run, shared, setShared });
   }
 
   rows(prefix, depth, out, t) {
@@ -300,6 +316,8 @@ export default class Files extends View {
     const t = theme();
     return v_flex().id("files").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)
       .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+        .when(location().browse, el => el.child(div().id("files-back-to-terminal").cursor_pointer()
+          .tooltip("Back to terminal folder").on_click(() => setShared("smartmate.filesFolder", null)).child("←")))
         .child(div().font_semibold().child("Files"))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(this.root?.split(/[\\/]/).pop() ?? "")))
       .child(v_flex().id("files-tree").flex_1().min_h(0).overflow_y_scrollbar().p(6).children(this.rows("", 0, [], t))

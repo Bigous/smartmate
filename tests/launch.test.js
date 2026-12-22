@@ -2,6 +2,7 @@ import test from "node:test";
 import { fileLaunch } from "../mods/smart-mate-file-menu/launch-target.js";
 import { referencePath, sourcePane } from "../mods/smart-mate-terminal-links/reference.js";
 import { fileAction, resolveEditorTarget } from "../src/context.js";
+import { openDockedPreview, previewRequests } from "../src/preview-dock.js";
 import { runInNewContext } from "node:vm";
 
 test("terminal references keep native positions and refuse traversal or foreign file URI hosts",()=>{
@@ -28,22 +29,28 @@ test("click dispatch opens preview with the verified worktree and refuses a pane
     firstmate:{machine:"executor",home:"/fm",session:"session"}};
   const calls=[];
   let change=false;
+  let kind="file";
+  let existing=false;
+  const state={};
   const host={
     layout:()=>({children:[{id:"smart-mate-toolbar",content:{props:config}}]}),
-    openOverlay:overlay=>calls.push({overlay}),
+    run:(command,args)=>calls.push({command,args}),
+    setShared:(key,value)=>{state[key]=value;calls.push({key,value});},
     spaces:()=>[{id:"space",machine:"executor",tabs:[{id:"tab"}]}],
-    panes:()=>[{...source,terminal:"executor/b",pane:"b",cwd:"/work/b",focused:true},clicked],
+    panes:()=>[{...source,terminal:"executor/b",pane:"b",cwd:"/work/b",focused:true},clicked,
+      ...(existing?[{pane:"past-preview",tab:source.tab,mod:"smart-mate-preview"}]:[]),
+      {pane:"unrelated-preview",tab:"other",mod:"smart-mate-preview"}],
     machines:()=>[{name:"executor",layout:"ready"}],
     terminals:()=>[{address:source.terminal,labels:{"firstmate.task":"fm-one","firstmate.home":"home-tag"}}],
-    shared:()=>({machine:"executor",home:"/fm",home_tag:"home-tag",receivedAt:Date.now(),tasks:[
+    shared:key=>key===previewRequests?state[key]:({machine:"executor",home:"/fm",home_tag:"home-tag",receivedAt:Date.now(),tasks:[
       {id:"one",terminal:"a",session:"session",verified:true,worktree_exists:true,worktree:"/work/a"},
     ]}),
     exec:async(command,args,options)=>{
       calls.push({command,args,options});
       if(change)clicked.cwd="/work/b";
-      return {code:0,stdout:"/work/a/src/orders.go\n"};
+      return {code:0,stdout:JSON.stringify({kind,path:kind==="file"?"/work/a/src/orders.go":"/work/a/src"})};
     },
-    fileAction,resolveEditorTarget,referencePath,sourcePane,
+    fileAction,resolveEditorTarget,referencePath,sourcePane,openDockedPreview,
   };
   const script=readFileSync(new URL("../mods/smart-mate-terminal-links/link.js",import.meta.url),"utf8")
     .replace(/^import .*\r?\n/gm,"").replace("export async function","async function");
@@ -52,16 +59,35 @@ test("click dispatch opens preview with the verified worktree and refuses a pane
   assert.equal(await handle(click),"handled");
   assert.equal(calls[0].options.on,"executor");
   assert.deepEqual(Array.from(calls[0].args.slice(-3)),["/work/a","/work/a/src","./orders.go"]);
-  assert.equal(calls[1].overlay.mod,"smart-mate-preview");
-  assert.equal(calls[1].overlay.props.path,"/work/a/src/orders.go");
-  assert.equal(calls[1].overlay.props.line,42);
-  assert.equal(calls[1].overlay.props.code.command,"fixture-code");
-  assert.deepEqual(Array.from(calls[1].overlay.props.code.args),[
+  assert.equal(calls[2].command,"pane.split");
+  assert.equal(calls[2].args.direction,"right");
+  assert.equal(calls[2].args.pane,source.pane);
+  assert.equal(calls[2].args.mod,"smart-mate-preview");
+  assert.equal(calls[2].args.props.path,"/work/a/src/orders.go");
+  assert.equal(calls[2].args.props.line,42);
+  assert.equal(calls[2].args.props.code.command,"fixture-code");
+  assert.deepEqual(Array.from(calls[2].args.props.code.args),[
     "--reuse-window","--remote","ssh-remote+fixture-ssh","--goto","/work/a/src/orders.go:42:9",
   ]);
+  assert.equal(calls[3].command,"pane.focus");
+  assert.equal(calls[3].args.pane,source.pane);
+  existing=true;
+  calls.length=0;
+  await handle({...click,link:{...click.link,line:51}});
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].key,previewRequests);
+  assert.equal(calls[1].value.tab.line,51);
+  calls.length=0;
+  kind="directory";
+  await handle({source,link:{kind:"file",raw:"./src/"}});
+  assert.equal(calls[1].command,"pane.focus");
+  assert.equal(calls[2].key,"smartmate.filesFolder");
+  assert.equal(calls[2].value.path,"/work/a/src");
+  assert.equal(calls[3].args.child,"files");
+  assert.equal(calls[4].command,"layout.show");
   change=true;
   await assert.rejects(handle(click),/clicked terminal changed/);
-  assert.equal(calls.filter(call=>call.overlay).length,1);
+  assert.equal(calls.filter(call=>call.command==="pane.split").length,0);
 });
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";

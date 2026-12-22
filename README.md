@@ -73,6 +73,9 @@ host/home values are placeholders and must be replaced with observed values.
   Source and logs support cited lines. Select **Pin** and open another file to
   compare them side by side. **Open in VS Code** uses the existing Remote SSH
   configuration and keeps the cited line and column.
+  Terminal references and Files open one native preview pane beside the
+  terminal. Opening another file in the same tab keeps the split size. A
+  recognized directory reference opens that folder in **Files**.
 - **Open in Windows** opens DOCX and XLSX in their associated apps. A local
   document opens directly. A remote document opens a local copy, and edits
   to that copy stay on the client.

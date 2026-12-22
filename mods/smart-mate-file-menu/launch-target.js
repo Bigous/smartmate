@@ -1,8 +1,9 @@
-export function fileLaunch(target,spaces,panes){
+export function fileLaunch(target,spaces,panes,browse){
   const space=spaces.find(space=>space.active);
   if(!space||space.id!==target.space||(space.machine??null)!==(target.machine??null))throw new Error("File workspace changed; reopen its menu");
   const pane=panes.find(pane=>pane.pane===target.pane);
-  const root=pane?.cwd??space.folder;
+  const root=browse?.pane===pane?.pane&&browse?.space===space.id&&browse?.machine===(space.machine??null)
+    &&typeof browse?.path==="string"?browse.path:pane?.cwd??space.folder;
   if(root!==target.root)throw new Error("File folder changed; reopen its menu");
   const full=target.full;
   const separator=/^[A-Za-z]:[\\/]|^\\\\/.test(root)?"\\":"/";
