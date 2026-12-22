@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { delimitedRows, fileFormat, indentJson, jsonRows } from "../mods/smart-mate-preview/formats.js";
+import { compareRows, delimitedRows, fileFormat, indentJson, jsonRows } from "../mods/smart-mate-preview/formats.js";
 import { imageSize } from "../mods/smart-mate-preview/client.mjs";
 
 test("CSV and TSV preserve quoted cells, multiline values and escaped quotes", () => {
@@ -23,6 +23,18 @@ test("JSON tree collapse and key search stay separate from lossless source inden
   assert.deepEqual(jsonRows(model, collapsed, "target").map(row => row.id), ["/response/entries/0/target"]);
   assert.equal(indentJson('{"big":90071992547409931234,"label":"a, b","big":1}'),
     '{\n  "big": 90071992547409931234,\n  "label": "a, b",\n  "big": 1\n}');
+});
+
+test("table comparison follows a unique key across row and column changes", () => {
+  const before=[["id","value"],["1","old"],["2","same"],["3","gone"]];
+  const after=[["value","id"],["same","2"],["new","1"],["added","4"]];
+  assert.deepEqual(compareRows(before,after,"id"),[
+    {id:"1",kind:"Changed",cells:[{column:"value",before:"old",after:"new"}]},
+    {id:"4",kind:"Added",cells:[{column:"value",before:undefined,after:"added"}]},
+    {id:"3",kind:"Removed",cells:[{column:"value",before:"gone",after:undefined}]},
+  ]);
+  assert.throws(()=>compareRows(before,[...after,["duplicate","1"]],"id"),/duplicate key/);
+  assert.throws(()=>compareRows(before,after,"absent"),/one column named/);
 });
 
 test("preview client confines reads and verifies remote byte transfers", () => {

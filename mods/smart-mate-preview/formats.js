@@ -2,11 +2,42 @@ export function fileFormat(path) {
   const ext = /\.([a-z0-9]+)$/i.exec(path)?.[1].toLowerCase() ?? "";
   if (["png", "jpg", "jpeg", "webp"].includes(ext)) return { kind: "image", ext };
   if (["docx", "xlsx"].includes(ext)) return { kind: "office", ext };
+  if (ext === "pdf") return { kind: "pdf", ext };
+  if (["html", "htm"].includes(ext)) return { kind: "html", ext: "html" };
   if (["csv", "tsv"].includes(ext)) return { kind: "table", ext };
   if (["md", "markdown"].includes(ext)) return { kind: "markdown", ext };
   if (ext === "json") return { kind: "json", ext };
   if (ext === "log") return { kind: "log", ext };
   return { kind: "text", ext };
+}
+
+export function compareRows(before, after, key) {
+  const [oldHeader = [], ...oldRows] = before;
+  const [newHeader = [], ...newRows] = after;
+  function index(header, rows, label) {
+    const position = header.indexOf(key);
+    if (position < 0 || header.lastIndexOf(key) !== position) throw Error(label + " must have one column named " + key + ".");
+    if (new Set(header).size !== header.length) throw Error(label + " has duplicate column names.");
+    const indexed = new Map();
+    for (const row of rows) {
+      const value = row[position];
+      if (!value?.trim() || indexed.has(value)) throw Error(label + " has a missing or duplicate key. Choose another column.");
+      indexed.set(value, row);
+    }
+    return indexed;
+  }
+  const oldIndex = index(oldHeader, oldRows, "Pinned table");
+  const newIndex = index(newHeader, newRows, "Current table");
+  const columns = [...new Set([...oldHeader, ...newHeader])].filter(name => name !== key)
+    .map(name => ({ name, old: oldHeader.indexOf(name), new: newHeader.indexOf(name) }));
+  const changes = [];
+  for (const id of new Set([...newIndex.keys(), ...oldIndex.keys()])) {
+    const left = oldIndex.get(id), right = newIndex.get(id);
+    const cells = columns.map(column => ({ column: column.name, before: left?.[column.old], after: right?.[column.new] }))
+      .filter(cell => cell.before !== cell.after);
+    if (!left || !right || cells.length) changes.push({ id, kind: !left ? "Added" : !right ? "Removed" : "Changed", cells });
+  }
+  return changes;
 }
 
 export function indentJson(text) {

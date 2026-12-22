@@ -5,6 +5,9 @@
 - Herdr Desktop and Core already installed. Windows UI was tested with Desktop
   0.1.18 and Core 0.1.22; other versions require their own checks.
 - Node 18+ on the client. There are no npm package dependencies.
+- PDF rendering uses the Windows PDF API on Windows. On macOS and Linux,
+  install Poppler's `pdfinfo` and `pdftoppm` on the client for inline PDF
+  previews. Remote documents still use the existing bounded file transport.
 - Git to obtain the repository. Full remote actions additionally need Python 3
   and Git on the selected Linux executor, an existing Core connection and the
   configured active Firstmate home/session.

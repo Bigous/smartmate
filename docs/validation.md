@@ -1,5 +1,23 @@
 # Validation and evidence
 
+## Screenshot comparison, reports, and repository scope
+
+- Image comparison draws both snapshots on one scrollable canvas with a
+  draggable divider and shared zoom. CSV and TSV comparison checks a unique
+  key on each side and follows that key through row and column reordering.
+- The Windows PDF helper rendered page 3 of a three-page fixture at 600 px.
+  The PDF viewer limits the size of its local copy and page raster. Poppler
+  is the documented macOS/Linux prerequisite for this increment.
+- HTML reports open from a UTF-8 copy placed in a sandboxed browser frame.
+  The existing verified application route remains available for live pages.
+- Gallery batches use the task's official identity and attachment hashes.
+  Each batch holds up to eight images and 5 MiB of source bytes. Late reads
+  cannot populate a different selected task.
+- Toolbar repository tests exercise remotes whose checkout directory has
+  been renamed, a different repository with a folder called `firstmate`,
+  and an offline Git checkout with no registered origin. The existing
+  Firstmate polling cadence is independent of toolbar visibility.
+
 ## File preview
 
 The Windows 0.1.21 disposable app rendered CSV cells, Markdown tables and

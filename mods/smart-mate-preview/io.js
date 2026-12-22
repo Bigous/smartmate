@@ -15,13 +15,17 @@ export async function client(mode, ...args) {
 
 export async function readPreview(request, format) {
   const { root, path, machine } = request;
-  const binary = format.kind === "image" || format.kind === "office";
+  const binary = ["image", "office", "pdf", "html"].includes(format.kind);
   if (!machine) return client(binary ? "binary" : "text", root, path, format.ext);
   const program = await readTextFile(modulePath() + "/read.py");
   if (!program) throw Error("Remote preview reader is unavailable.");
   const data = result(await exec("python3", ["-c", program, root, path, binary ? "binary" : "text"],
     { on: machine, timeout: 15000 }));
   if (!binary) return data;
+  return cachePreviewBytes(data, format.ext);
+}
+
+export async function cachePreviewBytes(data, ext) {
   const { ticket } = await client("begin");
   try {
     let count = 0;
@@ -29,7 +33,7 @@ export async function readPreview(request, format) {
       await writeTextFile(appHome() + "/data/smartmate/file-previews/" + ticket + "/" + count++,
         data.base64.slice(offset, offset + 200000), null);
     }
-    return await client("finish", ticket, String(count), data.sha, format.ext);
+    return await client("finish", ticket, String(count), data.sha, ext);
   } catch (error) {
     await client("abort", ticket).catch(() => {});
     throw error;

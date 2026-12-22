@@ -1,6 +1,6 @@
 import { exec, layout, machines, panes, run, setShared, shared, spaces, terminals } from "herdr";
 import { fileAction, resolveEditorTarget } from "./target.js";
-import { referencePath, sourcePane } from "./reference.js";
+import { referencePage, referencePath, sourcePane } from "./reference.js";
 import { openDockedPreview } from "./preview-dock.js";
 
 const remoteCheck = `
@@ -69,7 +69,8 @@ export async function handleLink({ link, source }) {
   if (kind !== "file") return "pass";
   const action = target.machine ? fileAction(latest, path, line, column)
     : { command: target.command, args: ["--reuse-window", "--goto", `${path}:${line}:${column}`] };
-  openDockedPreview(source, { root: target.folder, path, machine: target.machine, line: link.line ?? null, code: action },
+  openDockedPreview(source, { root: target.folder, path, machine: target.machine,
+    page: referencePage(link), line: link.line ?? null, code: action },
     { panes, run, shared, setShared });
   return "handled";
 }

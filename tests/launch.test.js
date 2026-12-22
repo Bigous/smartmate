@@ -1,6 +1,6 @@
 import test from "node:test";
 import { fileLaunch } from "../mods/smart-mate-file-menu/launch-target.js";
-import { referencePath, sourcePane } from "../mods/smart-mate-terminal-links/reference.js";
+import { referencePage, referencePath, sourcePane } from "../mods/smart-mate-terminal-links/reference.js";
 import { fileAction, resolveEditorTarget } from "../src/context.js";
 import { openDockedPreview, previewRequests } from "../src/preview-dock.js";
 import { runInNewContext } from "node:vm";
@@ -12,6 +12,9 @@ test("terminal references keep native positions and refuse traversal or foreign 
   assert.equal(referencePath({kind:"file",raw:"file:///srv/%2e%2e/file.go"}),null);
   assert.equal(referencePath({kind:"file",raw:"file://other/srv/file.go"}),null);
   assert.equal(referencePath({kind:"url",raw:"https://example.test"}),null);
+  const pdf={kind:"url",raw:"file:///srv/report.pdf#page=3"};
+  assert.equal(referencePage(pdf),3);
+  assert.equal(referencePath(pdf),"/srv/report.pdf");
 });
 
 test("terminal references bind to the clicked pane even when another worktree is focused",()=>{
@@ -50,7 +53,7 @@ test("click dispatch opens preview with the verified worktree and refuses a pane
       if(change)clicked.cwd="/work/b";
       return {code:0,stdout:JSON.stringify({kind,path:kind==="file"?"/work/a/src/orders.go":"/work/a/src"})};
     },
-    fileAction,resolveEditorTarget,referencePath,sourcePane,openDockedPreview,
+    fileAction,resolveEditorTarget,referencePage,referencePath,sourcePane,openDockedPreview,
   };
   const script=readFileSync(new URL("../mods/smart-mate-terminal-links/link.js",import.meta.url),"utf8")
     .replace(/^import .*\r?\n/gm,"").replace("export async function","async function");

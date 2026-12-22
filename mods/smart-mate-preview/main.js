@@ -1,8 +1,8 @@
 import { View, div, image } from "gpui-kit";
 import { Editor, EditorState, Input, InputState, TextView, h_flex, v_flex, v_virtual_list } from "gpui-base";
 import { appHome, checking, closeOverlay, exec, panes, props, run, settings, shared, theme } from "herdr";
-import { delimitedRows, fileFormat, indentJson, jsonRows } from "./formats.js";
-import { client, readPreview } from "./io.js";
+import { compareRows, delimitedRows, fileFormat, indentJson, jsonRows } from "./formats.js";
+import { cachePreviewBytes, client, readPreview } from "./io.js";
 import { previewRequests } from "./preview-dock.js";
 
 let pinnedSnapshot;
@@ -47,7 +47,9 @@ export default class FilePreview extends View {
   load(request, cx) {
     const format = fileFormat(request.path ?? "");
     this.release(this.current);
-    Object.assign(this, { request, format, current: null, ready: false, error: null, status: null, busy: false, windows: false });
+    this.comparison?.key?.release();
+    Object.assign(this, { request, format, current: null, ready: false, error: null, status: null, busy: false,
+      windows: false, comparison: null, pdf: null, pdfFile: null, htmlFile: null });
     if (!request.path) { this.error = "Choose a file from Files or the terminal."; this.ready = true; return; }
     cx.spawn(async cx => {
       try {
@@ -55,6 +57,15 @@ export default class FilePreview extends View {
           const platform = await client("platform");
           if (this.request !== request) return;
           this.windows = platform.windows;
+        } else if (format.kind === "pdf") {
+          const copy = await this.documentCopy(request, format);
+          if (this.request !== request) return;
+          this.pdfFile = copy.path.split("/").at(-1);
+          await this.loadPdf(Math.min(10000, request.page || request.line || 1), 850, cx);
+        } else if (format.kind === "html") {
+          const copy = await this.documentCopy(request, format);
+          if (this.request !== request) return;
+          this.htmlFile = copy.path.split("/").at(-1);
         } else {
           const data = request.snapshot ?? await readPreview(request, format);
           if (this.request !== request) return;
@@ -69,6 +80,134 @@ export default class FilePreview extends View {
     });
   }
 
+  documentCopy(request, format) {
+    if (request.snapshot?.documentPath) return {path:request.snapshot.documentPath};
+    return request.snapshot?.base64 ? cachePreviewBytes(request.snapshot, format.ext) : readPreview(request, format);
+  }
+
+  async loadPdf(page, width, cx) {
+    if (this.busy || !this.pdfFile) return;
+    const request = this.request;
+    this.busy = true; this.error = null; cx.notify();
+    try {
+      const data = await client("pdf-page", this.pdfFile, String(page), String(width));
+      if (this.request !== request) return;
+      this.pdf = { ...data, renderWidth: width };
+    } catch (error) {
+      if (this.request !== request) return;
+      this.error = error.message;
+    }
+    if (this.request === request) { this.busy = false; cx.notify(); }
+  }
+
+  pdfViewer(t) {
+    const pdf = this.pdf;
+    const page = pdf?.page ?? 1;
+    const width = pdf?.renderWidth ?? 850;
+    const change = (number, resolution, cx) => cx.spawn(cx => this.loadPdf(number, resolution, cx));
+    return v_flex().gap(6).flex_1().min_h(0)
+      .child(h_flex().gap(5).flex_wrap()
+        .child(button("pdf-prev", "Previous", cx => change(page - 1, width, cx), this.busy || page <= 1))
+        .child(div().text_size(12).text_color(t.muted).child(pdf ? "Page " + page + " of " + pdf.pages : "PDF"))
+        .child(button("pdf-next", "Next", cx => change(page + 1, width, cx), this.busy || !pdf || page >= pdf.pages))
+        .child(button("pdf-smaller", "−", cx => change(page, Math.max(350, width - 200), cx), this.busy || width <= 350))
+        .child(button("pdf-larger", "+", cx => change(page, Math.min(1750, width + 200), cx), this.busy || width >= 1750))
+        .when(!pdf, view => view.child(button("pdf-first", "First page", cx => change(1, width, cx), this.busy))))
+      .when(Boolean(pdf), el => el.child(div().id("pdf-pages").flex_1().min_h(0).overflow_scroll()
+        .child(image(pdf.path).w(pdf.width).h(pdf.height).flex_none())));
+  }
+
+  async openHtml(cx) {
+    const request = this.request;
+    try {
+      const copy = await client("html-report", this.htmlFile);
+      if (this.request === request) cx.open_url(copy.url);
+    } catch (error) {
+      if (this.request === request) { this.error = error.message; cx.notify(); }
+    }
+  }
+
+  startComparison(cx) {
+    if (this.current.table && this.pinned.table) {
+      const key = InputState.new({placeholder:"Enter a unique column name"});
+      this.comparison = { kind:"table", key };
+    } else this.comparison = { kind:"image", divider:0.5, zoom:null, width:400, height:300 };
+    cx.notify();
+  }
+
+  finishComparison(cx) {
+    this.comparison?.key?.release();
+    this.comparison = null;
+    cx.notify();
+  }
+
+  compareData(cx) {
+    const comparison = this.comparison;
+    comparison.error = null;
+    comparison.rows = null;
+    try {
+      const key = comparison.key.value();
+      if (!key.trim()) throw Error("Choose a unique key column.");
+      if (this.pinned.tableClipped || this.current.tableClipped) throw Error("Both tables must fit within the preview limits.");
+      comparison.rows = compareRows(this.pinned.table, this.current.table, key);
+    } catch (error) { comparison.error = error.message; }
+    cx.notify();
+  }
+
+  comparisonView(t) {
+    const model = this.comparison;
+    const before = this.pinned.snapshot, after = this.current.snapshot;
+    const header = h_flex().gap(6).items_center()
+      .child(div().flex_1().min_w(0).truncate().tooltip(before.request.path).child("Before · " + before.request.path.split(/[\\/]/).at(-1)))
+      .child(div().flex_1().min_w(0).truncate().tooltip(after.request.path).child("After · " + after.request.path.split(/[\\/]/).at(-1)))
+      .child(button("end-compare", "Done", cx => this.finishComparison(cx)));
+    const view = v_flex().flex_1().min_h(0).gap(6).child(header);
+    if (model.kind === "table") {
+      const common = [...new Set(this.pinned.table[0] ?? [])].filter(key => key && this.current.table[0]?.includes(key));
+      return view.child(h_flex().gap(5).child(Input.new(model.key).h(30).flex_1())
+          .child(button("table-compare-key", "Compare rows", cx => this.compareData(cx))))
+        .child(h_flex().gap(4).flex_wrap().children(common.slice(0,8).map((key,index) =>
+          button("table-key-"+index,key,cx=>{model.key.set_value(key);this.compareData(cx);}))))
+        .when(Boolean(model.error), el => el.child(div().text_color(t.blocked).child(model.error)))
+        .when(Boolean(model.rows), el => el
+          .child(div().text_size(11).text_color(t.muted).child(model.rows.length + " changed rows"))
+          .child(div().w_full().flex_1().min_h(0).child(v_virtual_list("preview-row-differences", model.rows.length, 32, n => String(n),
+            range => model.rows.slice(range.start,range.end).map(row => {
+              const detail = row.cells.map(cell => cell.column + ": " + (cell.before ?? "—") + " → " + (cell.after ?? "—")).join(" · ");
+              return h_flex().h(32).gap(6).items_center()
+                .child(div().w(65).text_color(row.kind === "Added" ? t.ansi2 : row.kind === "Removed" ? t.ansi1 : t.ansi3).child(row.kind))
+                .child(div().w(95).truncate().tooltip(row.id).child(row.id))
+                .child(div().flex_1().min_w(0).truncate().tooltip(detail).child(detail));
+            })).size_full())));
+    }
+    const a = before.data, b = after.data;
+    const canvasWidth = Math.max(a.width,b.width), canvasHeight = Math.max(a.height,b.height);
+    const scale = model.zoom ?? Math.min(model.width / canvasWidth, model.height / canvasHeight, 1);
+    const width = Math.max(1, canvasWidth * scale), height = Math.max(1, canvasHeight * scale);
+    const divider = width * model.divider;
+    const move = (event, cx) => {
+      if (!event.local_position) return;
+      model.divider = Math.max(0,Math.min(1,event.local_position.x / width)); cx.notify();
+    };
+    const picture = data => image(data.path).w(data.width * scale).h(data.height * scale).flex_none();
+    return view.child(h_flex().gap(4)
+        .child(button("compare-fit", "Fit", cx => {model.zoom=null;cx.notify();}))
+        .child(button("compare-100", "100%", cx => {model.zoom=1;cx.notify();}))
+        .child(button("compare-minus", "−", cx => {model.zoom=Math.max(0.02,scale/1.25);cx.notify();}))
+        .child(button("compare-plus", "+", cx => {model.zoom=Math.min(8,scale*1.25);cx.notify();})))
+      .child(div().id("compare-image-scroll").flex_1().min_h(0).overflow_scroll()
+        .on_size_change(({width,height},cx)=>{
+          if (width>0 && height>0 && (model.width!==width || model.height!==height)) {model.width=width;model.height=height;cx.notify();}
+        })
+        .child(div().id("compare-image-canvas").relative().w(width).h(height).flex_none().cursor_col_resize()
+          .on_mouse_down("left",(event,cx)=>{model.dragging=true;move(event,cx);cx.stop_propagation();})
+          .on_window_mouse_move((event,cx)=>{if(model.dragging && event.pressed_button==="left") move(event,cx);})
+          .on_window_mouse_up("left",()=>{model.dragging=false;})
+          .child(div().absolute().top(0).left(0).child(picture(b)))
+          .child(div().absolute().top(0).left(0).w(divider).h(height).overflow_hidden().child(picture(a)))
+          .child(div().absolute().top(0).left(divider).w(2).h(height).bg(t.accent))));
+  }
+
   prepare(snapshot) {
     const { request, format, data } = snapshot;
     const pane = { snapshot, collapsed: new Set(), zoom: null };
@@ -80,6 +219,7 @@ export default class FilePreview extends View {
       } else if (format.kind === "table") {
         const { rows, clipped } = delimitedRows(text, format.ext === "tsv" ? "\t" : ",");
         pane.table = rows;
+        pane.tableClipped = clipped;
         pane.columns = rows.reduce((n, row) => Math.max(n, row.length), 0);
         if (clipped) pane.notice = "Table limited to 5,000 rows and 60 columns.";
       } else if (format.kind === "log") {
@@ -242,10 +382,13 @@ export default class FilePreview extends View {
     const latest = this.latestRequest();
     if (!checking() && latest.id !== this.request.id) this.load(latest, cx);
     const t = theme();
+    const canCompare = Boolean(this.current && this.pinned &&
+      ((this.current.table && this.pinned.table) || (this.current.snapshot.data.width && this.pinned.snapshot.data.width)));
     return v_flex().id("smartmate-file-preview").size_full().p(10).gap(7).bg(t.surface).text_color(t.foreground)
       .child(h_flex().gap(6).items_center()
         .child(div().flex_1().min_w(0).truncate().tooltip(this.request.path ?? "").child(this.request.path ?? "File preview"))
         .when(Boolean(this.request.code), el => el.child(button("preview-code", "Open in VS Code", cx => cx.spawn(cx => this.openCode(cx)))))
+        .when(canCompare && !this.comparison, el => el.child(button("compare-pinned","Compare with pinned",cx=>this.startComparison(cx))))
         .when(Boolean(props()?.overlay || this.request.dockTab), el => el.child(button("preview-close", "Close", () => this.dismiss()))))
       .when(!this.ready, el => el.child(div().text_size(12).child("Loading preview…")))
       .when(Boolean(this.error || this.status), el => el.child(div().text_size(12).whitespace_normal()
@@ -253,10 +396,13 @@ export default class FilePreview extends View {
       .when(this.ready && this.format.kind === "office", el => el.child(v_flex().gap(7)
         .child(div().text_size(12).child(this.request.machine ? "Windows opens a local copy of this remote document." : "Open this document in the associated Windows app."))
         .child(button("preview-office", this.busy ? "Opening…" : "Open in Windows", cx => cx.spawn(cx => this.openOffice(cx)), this.busy || !this.windows))))
-      .when(Boolean(this.current || this.pinned), el => el.child(h_flex().flex_1().min_h(0).gap(8).items_stretch()
+      .when(this.ready && this.format.kind === "pdf" && Boolean(this.pdfFile), el => el.child(this.pdfViewer(t)))
+      .when(Boolean(this.htmlFile), el => el.child(button("preview-html","Open HTML report in browser",cx=>cx.spawn(cx=>this.openHtml(cx)))))
+      .when(Boolean(this.comparison), el => el.child(this.comparisonView(t)))
+      .when(!this.comparison && Boolean(this.current || this.pinned), el => el.child(h_flex().flex_1().min_h(0).gap(8).items_stretch()
         .when(Boolean(this.pinned), row => row.child(this.card(this.pinned, "pinned", t)))
         .when(Boolean(this.current), row => row.child(this.card(this.current, "current", t)))));
   }
 
-  close() { this.release(this.current); this.release(this.pinned); }
+  close() { this.release(this.current); this.release(this.pinned); this.comparison?.key?.release(); }
 }

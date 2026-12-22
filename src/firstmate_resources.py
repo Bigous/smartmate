@@ -91,6 +91,37 @@ def inventory(home,request,context):
 def execute(home,request):
     context=task_context(home,request);resources=inventory(home,request,context)
     if request.get("action")=="resources":return {"resources":resources}
+    if request.get("action") in ("resource_gallery","resource_document"):
+        by_key={item["key"]:item for item in resources["items"]}
+        def read(reference,extensions,limit):
+            item=by_key.get(reference.get("key"))
+            if not item or item["sha256"]!=reference.get("sha256"):
+                raise ValueError("Resource revision changed; refresh attachments")
+            path=Path(item["path"])
+            ext=path.suffix.lower().lstrip(".")
+            if ext not in extensions or item["size"]>limit:
+                raise ValueError("Unsupported resource format or size")
+            with path.open("rb") as stream:
+                data=stream.read(limit+1)
+            if len(data)>limit or hashlib.sha256(data).hexdigest()!=item["sha256"]:
+                raise ValueError("Resource changed while reading")
+            return {"key":item["key"],"sha":item["sha256"],"ext":"html" if ext=="htm" else ext,
+                    "base64":base64.b64encode(data).decode("ascii")}
+        if request["action"]=="resource_document":
+            return {"document":read(request,{"pdf","htm","html"},4*1024*1024)}
+        selected=request.get("items")
+        if not isinstance(selected,list) or len(selected)>8 or not all(isinstance(item,dict) for item in selected):
+            raise ValueError("Choose up to eight thumbnails")
+        images=[]
+        budget=5*1024*1024
+        for reference in selected:
+            try:
+                item=read(reference,{"png","jpg","jpeg","webp"},min(4*1024*1024,budget))
+                budget-=by_key[item["key"]]["size"]
+                images.append(item)
+            except (OSError,ValueError) as error:
+                images.append({"key":reference.get("key"),"error":str(error)})
+        return {"gallery":images}
     if request.get("action")=="resource_preview":
         item=next((item for item in resources["items"] if item["key"]==request.get("key")),None)
         if not item or item["sha256"]!=request.get("sha256"):raise ValueError("Resource revision changed; refresh attachments")

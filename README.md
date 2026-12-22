@@ -76,6 +76,15 @@ host/home values are placeholders and must be replaced with observed values.
   Terminal references and Files open one native preview pane beside the
   terminal. Opening another file in the same tab keeps the split size. A
   recognized directory reference opens that folder in **Files**.
+- **Compare with pinned** gives screenshots a draggable before/after divider
+  with shared zoom and pan. CSV and TSV comparison matches rows by an explicit
+  unique column and highlights added, removed, and changed rows.
+- **PDF reports** open as paged previews with zoom. HTML reports open as
+  sandboxed local copies in the browser. The **Artifacts** panel can load a
+  contact sheet of verified task screenshots and open each at full size.
+- **Tasks** and **Artifacts** appear when the active Git checkout is Firstmate.
+  Use `firstmateRepositoryNames` in personal configuration for alternate
+  repository names. General development tools stay available across projects.
 - **Open in Windows** opens DOCX and XLSX in their associated apps. A local
   document opens directly. A remote document opens a local copy, and edits
   to that copy stay on the client.

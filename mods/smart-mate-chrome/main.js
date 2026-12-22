@@ -4,6 +4,7 @@ import { spaces, panes, focused, machines, terminals, shared, props, theme, run,
   openOverlay, checking, nextCommand, setShared, setWindowTitle, window, settings, exec, appHome, readTextFile, home } from "herdr";
 import { resolveEditorTarget } from "./target.js";
 import { taskSource, sourceIdentity, attentionSummary, logicalPanel } from "./tasks.js";
+import { firstmatePanel, firstmateRepository } from "./repository.js";
 
 function find(node,id) { if(!node)return null;if(node.id===id)return node;for(const child of node.children??[]){const result=find(child,id);if(result)return result;} }
 const panels=[ ["tasks","Tasks","tasks"], ["files","Files","files"], ["edit","Editor","edit"],
@@ -22,7 +23,10 @@ export default class SmartMateChrome extends View {
     this.updateDue=0;
     cx.timer.every(1500,timerCx=>this.checkForUpdate(timerCx));
     this.checkForUpdate(cx);
-    cx.timer.every(500,timerCx=>{this.workspacePreferences();this.responsive();timerCx.notify();});
+    this.refreshRepository(cx);
+    cx.timer.every(500,timerCx=>{
+      this.refreshRepository(timerCx);this.workspacePreferences();this.responsive();timerCx.notify();
+    });
     if(find(layout(),"panel-body")?.active==="tools"&&shared("smartmate.toolSection")==="artifacts"){
       setShared("smartmate.taskView","artifacts");
       setShared("smartmate.artifactIntent",{id:Date.now()+"-migrated",preferTask:false});
@@ -31,6 +35,7 @@ export default class SmartMateChrome extends View {
     cx.spawn(async taskCx=>{for(;;){const command=await nextCommand();
       if(panels.some(([id])=>id===command))this.toggle(command);
       if(command==="diagnostics"){
+        if(!this.firstmateActive())continue;
         const body=find(layout(),"panel-body"),panel=find(layout(),"panel");
         if(panel?.hidden||body?.active!=="tasks"||shared("smartmate.taskView")==="artifacts")this.toggle("tasks");
         run("smart-mate-board.diagnostics");
@@ -40,6 +45,40 @@ export default class SmartMateChrome extends View {
       if(command==="motion")setShared("smartmate.reducedMotion",!shared("smartmate.reducedMotion"));
       taskCx.notify();
     }});
+  }
+  repositoryLocation(){
+    const focus=focused(),space=spaces().find(item=>item.id===focus?.space);
+    if(!space)return null;
+    const allPanes=panes();
+    const pane=allPanes.find(item=>item.pane===focus?.pane);
+    const terminal=allPanes.find(item=>item.tab===focus?.tab&&item.terminal&&item.cwd);
+    const cwd=pane?.cwd||terminal?.cwd||space.folder||focus?.cwd;
+    return cwd?{cwd,machine:space.machine??null}:null;
+  }
+  firstmateActive(){
+    const location=this.repositoryLocation();
+    return Boolean(location&&this.repository?.key===JSON.stringify(location)&&this.repository.firstmate);
+  }
+  refreshRepository(cx){
+    const location=this.repositoryLocation();
+    if(!location){this.repository=null;return;}
+    const key=JSON.stringify(location);
+    if(this.repository?.key===key&&this.repository.until>Date.now())return;
+    const probe={key,until:Date.now()+30000,firstmate:this.repository?.key===key&&this.repository.firstmate};
+    this.repository=probe;
+    cx.spawn(async cx=>{
+      try{
+        const options={cwd:location.cwd,on:location.machine,timeout:5000};
+        const origin=await exec("git",["remote","get-url","origin"],options);
+        const folder=origin.code===0?null:await exec("git",["rev-parse","--show-toplevel"],options);
+        if(this.repository!==probe||JSON.stringify(this.repositoryLocation())!==key)return;
+        probe.firstmate=(origin.code===0||folder?.code===0)&&firstmateRepository(
+          origin.code===0?origin.stdout:"",folder?.stdout??"",props()?.firstmateRepositoryNames);
+      }catch{
+        if(this.repository===probe)probe.firstmate=false;
+      }
+      if(this.repository===probe)cx.notify();
+    });
   }
   showUpdate(){
     const candidate=this.availableUpdate;
@@ -79,17 +118,25 @@ export default class SmartMateChrome extends View {
     if(!panel||!sidebar||!body)return;
     if(this.workspaceKey!==key){
       this.workspaceKey=key;this.preferenceRestoring=Date.now()+1000;
+      this.restoreTaskPanel=false;
       const saved=all[key];if(!saved)return;
       if(Number.isFinite(saved.panelWidth))run("layout.resize",{id:"panel",px:Math.max(280,Math.min(600,saved.panelWidth))});
       if(Number.isFinite(saved.sidebarWidth))run("layout.resize",{id:"sidebar",px:Math.max(200,Math.min(480,saved.sidebarWidth))});
       if(["tasks","files","changes","tools"].includes(saved.child))run("layout.select",{stack:"panel-body",child:saved.child});
       if(["edit","review","data"].includes(saved.tool))setShared("smartmate.toolSection",saved.tool);
       setShared("smartmate.taskView",saved.taskView==="artifacts"?"artifacts":"tasks");
-      run(saved.hidden?"layout.hide":"layout.show",{id:"panel"});
+      this.restoreTaskPanel=!saved.hidden&&saved.child==="tasks"&&!this.firstmateActive();
+      run(saved.hidden||this.restoreTaskPanel?"layout.hide":"layout.show",{id:"panel"});
       this.sidebarState(false,false);run(saved.sidebarHidden?"layout.hide":"layout.show",{id:"sidebar"});
       return;
     }
     if(Date.now()<this.preferenceRestoring)return;
+    if(this.restoreTaskPanel&&body.active==="tasks"&&this.firstmateActive()){
+      this.restoreTaskPanel=false;run("layout.show",{id:"panel"});return;
+    }
+    if(!panel.hidden&&body.active==="tasks"&&!this.firstmateActive()){
+      run("layout.hide",{id:"panel"});return;
+    }
     const saved={panelWidth:panel.size?.px,sidebarWidth:sidebar.size?.px,hidden:Boolean(panel.hidden),sidebarHidden:Boolean(sidebar.hidden),child:body.active,tool:shared("smartmate.toolSection")??"edit",taskView:shared("smartmate.taskView")??"tasks"};
     if(JSON.stringify(all[key])!==JSON.stringify(saved))setShared("smartmate.workspaceViews",{...all,[key]:saved});
   }
@@ -107,6 +154,8 @@ export default class SmartMateChrome extends View {
     else if(available>1100&&sidebar?.hidden&&this.autoCollapsed){this.sidebarState(false,false);run("layout.show",{id:"sidebar"});}
   }
   toggle(id) {
+    if(firstmatePanel(id)&&!this.firstmateActive())return;
+    this.restoreTaskPanel=false;
     const root=layout(), panel=find(root,"panel"), body=find(root,"panel-body");
     const tool=["edit","review","data"].includes(id);
     const selected=logicalPanel(body,shared("smartmate.toolSection")??"edit",shared("smartmate.taskView")??"tasks");
@@ -172,7 +221,7 @@ export default class SmartMateChrome extends View {
         .on_mouse_down("left",stop).on_click(()=>openOverlay({mod:"new-menu",kind:"popup",width:250,height:512})).child(svg("mods/smart-mate-chrome/plus.svg").size(14)))
       .child(div().w(1).h(16).mx(4).bg(t.border))
       .child(h_flex().id("smartmate-action-scroll").min_w(0).flex_none().gap(3).when(this.width<720,el=>el.w(170).overflow_x_scrollbar())
-      .children(panels.map(([id,label,icon])=>action(`smartmate-panel-${id}`,label,icon,()=>this.toggle(id),selected===id)
+      .children(panels.filter(([id])=>!firstmatePanel(id)||this.firstmateActive()).map(([id,label,icon])=>action(`smartmate-panel-${id}`,label,icon,()=>this.toggle(id),selected===id)
         .when(id==="tasks"&&Boolean(source),el=>el
           .tooltip(attention.fresh?`${attention.count} need attention · ${attention.unseen} new since last opened`:"Task data stale or unavailable")
           .child(div().text_size(10).text_color(attention.unseen?t.blocked:t.muted).child(attention.fresh?String(attention.count):"?"))

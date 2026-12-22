@@ -8,6 +8,7 @@ import {join} from "node:path";
 import * as model from "../src/tasks.js";
 import * as targets from "../src/context.js";
 import { deliveryObservation, deliveryDifferences } from "../mods/smart-mate-board/delivery-delta.js";
+import { firstmatePanel, firstmateRepository } from "../mods/smart-mate-chrome/repository.js";
 
 function element(type="element"){
   const node={type,props:{},content:[]};let proxy;
@@ -28,7 +29,7 @@ function fixture(){
   const runtime={machine:"dev",home:source.home,receivedAt:Date.now(),tasks:[{id:"a",backend:"hc",worktree:"/work/a",spawn_gen:"g1",session:"default",terminal:"t1",verified:true}]};
   const body={id:"panel-body",active:"tasks"},panel={id:"panel",hidden:false,children:[body]},tree={children:[panel,{id:"sidebar",size:{px:268}}]};
   const shared={"smartmate.taskView":"tasks","smartmate.snapshot":runtime},calls=[],opened=[],pending=[];let focus={space:"s",tab:"tab",terminal:"dev/t1"};
-  const context={...model,deliveryObservation,deliveryDifferences,View:class{},div:()=>element(),v_flex:()=>element(),h_flex:()=>element(),svg:()=>element(),image:()=>element(),Editor:{new:()=>element()},EditorState:{new:({value})=>({value:()=>value,release:()=>{}})},Input:{new:()=>element()},
+  const context={...model,deliveryObservation,deliveryDifferences,firstmatePanel,firstmateRepository,View:class{},div:()=>element(),v_flex:()=>element(),h_flex:()=>element(),svg:()=>element(),image:()=>element(),Editor:{new:()=>element()},EditorState:{new:({value})=>({value:()=>value,release:()=>{}})},Input:{new:()=>element()},
     props:()=>props,shared:key=>shared[key],setShared:(key,value)=>shared[key]=value,spaces:()=>[{id:"s",machine:"dev"}],focused:()=>focus,layout:()=>tree,window:()=>({visible:true}),appHome:()=>"/client",
     taskBoard:()=>({official:true,rows,warnings:[]}),fleetFresh:()=>true,
     run:(command,args)=>{calls.push({command,args});if(command==="layout.select")body.active=args.child;if(command==="layout.show")panel.hidden=false;if(command==="layout.hide"||command==="smart-mate-chrome.tasks")panel.hidden=true;},
@@ -155,12 +156,33 @@ test("browser handoff errors are reported on the preview card rather than swallo
 
 test("Artifacts and Tasks share the same panel and toolbar toggles migrate legacy artifact views",()=>{
   const f=fixture(),chrome=load("mods/smart-mate-chrome/main.js","SmartMateChrome",f.context);
+  chrome.firstmateActive=()=>true;
   chrome.toggle("artifacts");assert.equal(f.body.active,"tasks");assert.equal(f.shared["smartmate.taskView"],"artifacts");assert.equal(f.shared["smartmate.artifactIntent"].preferTask,true);
   chrome.toggle("artifacts");assert.equal(f.panel.hidden,true);
   chrome.toggle("artifacts");assert.equal(f.shared["smartmate.artifactIntent"].resume,true);
   chrome.toggle("tasks");assert.equal(f.panel.hidden,false);assert.equal(f.shared["smartmate.taskView"],"tasks");
   f.body.active="tools";f.shared["smartmate.toolSection"]="artifacts";
   chrome.toggle("artifacts");assert.equal(f.body.active,"tasks");assert.equal(f.panel.hidden,false);
+});
+
+test("Firstmate actions follow the active Git origin even with the same executor and checkout folder name",async()=>{
+  const f=fixture(),chrome=load("mods/smart-mate-chrome/main.js","SmartMateChrome",f.context);
+  f.context.panes=()=>[];
+  let origin="git@github.com:example/firstmate.git";
+  f.context.exec=async()=>({code:0,stdout:origin});
+  f.setFocus({space:"s",cwd:"/work/renamed"});
+  chrome.refreshRepository(f.cx);await f.flush();
+  assert.equal(chrome.firstmateActive(),true);
+  origin="https://github.com/example/smartcomex.git";
+  f.setFocus({space:"s",cwd:"/another/firstmate"});
+  assert.equal(chrome.firstmateActive(),false);
+  chrome.refreshRepository(f.cx);await f.flush();
+  assert.equal(chrome.firstmateActive(),false);
+  const count=f.calls.length;
+  chrome.toggle("tasks");chrome.toggle("artifacts");
+  assert.equal(f.calls.length,count);
+  assert.equal(firstmateRepository("","C:\\src\\firstmate"),true);
+  assert.equal(firstmateRepository(origin,"/work/firstmate"),false);
 });
 
 test("Artifacts prefers an explicitly inspected task and reuses its existing resource renderer",async()=>{
@@ -187,6 +209,26 @@ test("standalone Artifacts previews use their chosen task without changing the i
   await f.view.previewResource(f.rows[1],{key:"report-b",sha256:"fixture"},f.cx);
   assert.equal(f.view.resourcePreview.kind,"text");assert.equal(f.view.resourceText.value(),"Verified report for B");
   assert.equal(f.view.resourcePreview.key,f.view.resourceKey(f.rows[1],f.source));assert.equal(f.view.selected,"a");
+});
+
+test("gallery thumbnails stay scoped to the selected task and open the verified screenshot",async()=>{
+  const f=fixture(),row=f.rows[0];
+  const item={key:"shot",name:"Checkout screenshot",path:"/work/a/result.png",sha256:"fixture",size:500};
+  f.context.firstmateAction=async()=>({gallery:[{key:item.key,ext:"png"}]});
+  f.context.cachePreviewBytes=async()=>({path:"data/gallery.png",width:480,height:320});
+  f.context.openOverlay=options=>f.opened.push(options);
+  await f.view.loadGallery(row,[[item]],0,f.cx);
+  const gallery=f.view.galleryView(row,{items:[item]},f.view.resourceKey(row,f.source),f.theme);
+  f.find(gallery,"thumbnail-open-0").props.on_click();
+  assert.equal(f.opened[0].props.snapshot.path,"data/gallery.png");
+  assert.equal(f.opened[0].props.path,item.path);
+  let finish;
+  f.context.firstmateAction=()=>new Promise(resolve=>finish=resolve);
+  const loading=f.view.loadGallery(row,[[item]],0,f.cx);
+  f.view.selected="b";
+  finish({gallery:[{key:item.key,ext:"png"}]});
+  await loading;
+  assert.equal(f.view.resourceGallery.cards[0].snapshot,undefined);
 });
 
 
@@ -264,6 +306,7 @@ test("connection diagnostics separate Core reachability from stale or failed Fir
 
 test("workspace preferences restore bounded widths and never launch task actions",()=>{
  const f=fixture(),chrome=load('mods/smart-mate-chrome/main.js','SmartMateChrome',f.context);
+ chrome.firstmateActive=()=>true;
  f.shared['smartmate.workspaceViews']={s:{panelWidth:9999,sidebarWidth:-1,child:'tasks',hidden:false,sidebarHidden:false,tool:'review',taskView:'tasks'}};
  chrome.workspacePreferences();assert.equal(f.calls.find(call=>call.command==='layout.resize'&&call.args.id==='panel').args.px,600);
  assert.equal(f.calls.find(call=>call.command==='layout.resize'&&call.args.id==='sidebar').args.px,200);

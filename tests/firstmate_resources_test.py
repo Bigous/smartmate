@@ -22,7 +22,13 @@ class ResourceTests(unittest.TestCase):
                 item=next(item for item in result["items"] if item["kind"]=="preview")
                 preview=module.execute(home,{**request,"action":"resource_preview","key":item["key"],"sha256":item["sha256"]})["preview"]
                 self.assertEqual(preview["kind"],"png");self.assertEqual(preview["width"],1)
+                reference={"key":item["key"],"sha256":item["sha256"]}
+                images=module.execute(home,{**request,"action":"resource_gallery","items":[reference]})["gallery"]
+                self.assertEqual(base64.b64decode(images[0]["base64"]),png)
+                self.assertEqual(images[0]["ext"],"png")
                 (root/"preview.png").write_bytes(b"changed")
+                images=module.execute(home,{**request,"action":"resource_gallery","items":[reference]})["gallery"]
+                self.assertIn("revision changed",images[0]["error"])
                 with self.assertRaises(ValueError):module.execute(home,{**request,"action":"resource_preview","key":item["key"],"sha256":item["sha256"]})
                 manifest["taskId"]="other";(root/".smartmate/context.json").write_text(json.dumps(manifest))
                 with self.assertRaises(ValueError):module.execute(home,request)

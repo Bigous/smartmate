@@ -1,13 +1,18 @@
 import { createHash, randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
+import { spawn, execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { mkdir, lstat, stat, realpath, open, readFile, writeFile, readdir, unlink, rmdir } from "node:fs/promises";
 import { resolve, join, relative, isAbsolute, extname } from "node:path";
 import { pathToFileURL } from "node:url";
+import windowsPdfScript from "./pdf-winrt.mjs";
 
 const TEXT_LIMIT = 384 * 1024;
 const BINARY_LIMIT = 5 * 1024 * 1024;
 const IMAGE = new Set(["png", "jpg", "jpeg", "webp"]);
 const OFFICE = new Set(["docx", "xlsx"]);
+const run = promisify(execFile);
+const browserPolicy = "<!doctype html><meta charset=utf-8><meta http-equiv=Content-Security-Policy " +
+  "content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'\">\n";
 
 export function imageSize(data, ext) {
   let width, height;
@@ -83,11 +88,12 @@ async function cacheBinary(appHome, bytes, ext, expected) {
   const sha = createHash("sha256").update(bytes).digest("hex");
   if (bytes.length > BINARY_LIMIT || (expected && sha !== expected)) throw Error("Preview transfer did not match the source file.");
   const dimensions = IMAGE.has(ext) ? imageSize(bytes, ext) : null;
-  if (!dimensions && (!OFFICE.has(ext) || !bytes.subarray(0, 4).equals(Buffer.from([80, 75, 3, 4])))) {
+  if (ext === "pdf" && !bytes.subarray(0, 1024).includes("%PDF-")) throw Error("Expected a PDF document.");
+  if (!dimensions && !["pdf", "html"].includes(ext) && (!OFFICE.has(ext) || !bytes.subarray(0, 4).equals(Buffer.from([80, 75, 3, 4])))) {
     throw Error("Expected a DOCX or XLSX package.");
   }
   const directory = await cacheDir(appHome);
-  const path = join(directory, sha + (dimensions ? "" : "-" + randomUUID()) + "." + ext);
+  const path = join(directory, sha + (OFFICE.has(ext) ? "-" + randomUUID() : "") + "." + ext);
   try { await writeFile(path, bytes, { flag: "wx", mode: 0o600 }); }
   catch (error) {
     if (error.code !== "EEXIST" || (await lstat(path)).isSymbolicLink() || !(await readBounded(path, BINARY_LIMIT)).equals(bytes)) {
@@ -95,6 +101,54 @@ async function cacheBinary(appHome, bytes, ext, expected) {
     }
   }
   return { path: relative(appHome, path).replaceAll("\\", "/"), ...dimensions };
+}
+
+async function renderPdf(appHome, name, pageValue, widthValue) {
+  const page = Number(pageValue), width = Number(widthValue);
+  if (!/^[a-f0-9]{64}\.pdf$/.test(name) || !Number.isInteger(page) || page < 1 || page > 10000
+      || !Number.isInteger(width) || width < 350 || width > 2200) throw Error("Invalid PDF page request.");
+  const directory = await cacheDir(appHome);
+  const input = await workspaceFile(directory, join(directory, name));
+  const stem = join(directory, randomUUID()), output = stem + ".png";
+  const options = { timeout: 11000, windowsHide: true, env: { ...process.env, LC_ALL: "C" } };
+  let pages;
+  try {
+    if (process.platform === "win32") {
+      const command = "& {\n" + windowsPdfScript + "\n} $env:SMARTMATE_PDF_INPUT $env:SMARTMATE_PDF_OUTPUT " + page + " " + width;
+      const result = await run(join(process.env.SystemRoot ?? "C:\\Windows", "System32/WindowsPowerShell/v1.0/powershell.exe"),
+        ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(command,"utf16le").toString("base64")],
+        { ...options, env: { ...options.env, SMARTMATE_PDF_INPUT: input, SMARTMATE_PDF_OUTPUT: output } });
+      pages = Number(result.stdout.trim());
+    } else {
+      try {
+        const info = await run("pdfinfo", [input], options);
+        pages = Number(/^Pages:\s+(\d+)$/m.exec(info.stdout)?.[1]);
+      } catch (error) {
+        if (error.code === "ENOENT") throw Error("Inline PDF requires Poppler (pdfinfo and pdftoppm) on this client.");
+        throw error;
+      }
+      if (page > pages) throw Error("Requested page is outside this PDF.");
+      await run("pdftoppm", ["-png", "-singlefile", "-f", String(page), "-l", String(page), "-scale-to", String(width), input, stem], options);
+    }
+    if (!Number.isInteger(pages) || pages < page) throw Error("PDF page count is unavailable.");
+    return { ...(await cacheBinary(appHome, await readBounded(output, BINARY_LIMIT), "png")), page, pages };
+  } catch (error) {
+    if (error.stderr) throw Error("Cannot render this PDF page. Check the page number and whether the document is password protected.");
+    throw error;
+  } finally { await unlink(output).catch(() => {}); }
+}
+
+async function openReport(appHome, text) {
+  if (typeof text !== "string" || Buffer.byteLength(text) > TEXT_LIMIT) throw Error("HTML report exceeds the preview limit.");
+  const directory = await cacheDir(appHome);
+  const output = join(directory, randomUUID() + ".html");
+  const escape = value => value.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+  const shell = "<!doctype html><meta charset=utf-8><title>SmartMate HTML report</title>" +
+    "<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; frame-src about:; style-src 'unsafe-inline'\">" +
+    "<style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style>";
+  await writeFile(output, shell + '<iframe title="HTML report" sandbox srcdoc="' + escape(browserPolicy + text) + '"></iframe>',
+    {flag: "wx", mode: 0o600});
+  return { url: pathToFileURL(output).href };
 }
 
 async function openOffice(path) {
@@ -138,6 +192,15 @@ async function transfer(appHome, mode, ticket, count, sha, ext) {
 async function main([appHome, mode, ...args]) {
   if (["begin", "finish", "abort"].includes(mode)) return transfer(appHome, mode, ...args);
   if (mode === "platform") return { windows: process.platform === "win32" };
+  if (mode === "pdf-page") return renderPdf(appHome, ...args);
+  if (mode === "html-report") {
+    const [name] = args;
+    if (!/^[a-f0-9]{64}\.html$/.test(name)) throw Error("Invalid report copy.");
+    const directory = await cacheDir(appHome);
+    const source = await workspaceFile(directory, join(directory, name));
+    const text = new TextDecoder("utf-8", {fatal:true}).decode(await readBounded(source, TEXT_LIMIT));
+    return openReport(appHome, text);
+  }
   if (mode === "open-cache") {
     const [name] = args;
     if (!/^[a-f0-9]{64}-[a-f0-9-]{36}\.(docx|xlsx)$/.test(name)) throw Error("Invalid document copy.");
@@ -147,7 +210,7 @@ async function main([appHome, mode, ...args]) {
   const [root, path, ext] = args;
   const file = await workspaceFile(root, path);
   if (mode === "open-local") return openOffice(file);
-  if (mode === "binary" && IMAGE.has(ext)) return cacheBinary(appHome, await readBounded(file, BINARY_LIMIT), ext);
+  if (mode === "binary" && (IMAGE.has(ext) || ["pdf", "html"].includes(ext))) return cacheBinary(appHome, await readBounded(file, BINARY_LIMIT), ext);
   if (mode !== "text") throw Error("Unsupported preview request.");
   const text = new TextDecoder("utf-8", { fatal: true }).decode(await readBounded(file, TEXT_LIMIT));
   if (text.includes("\0")) throw Error("This file does not contain UTF-8 text.");

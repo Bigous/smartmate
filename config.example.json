@@ -12,6 +12,7 @@
     "session": "default"
   },
   "firstmateHomes": [],
+  "firstmateRepositoryNames": ["firstmate"],
   "taskContext": null,
   "runbooks": [],
   "previewProfiles": []

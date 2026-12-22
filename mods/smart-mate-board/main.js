@@ -5,6 +5,7 @@ import { taskSource, taskGroups, taskBoard, fleetFresh, boardAddress, safePrUrl,
 import { firstmateAction } from "./operations.js";
 import { deliveryObservation, deliveryDifferences } from "./delivery-delta.js";
 import { resolveTarget } from "./target.js";
+import { cachePreviewBytes } from "./preview-io.js";
 
 const labels = { working:"Working", parked:"Validation gate", paused:"Paused", done:"Done reported",
   blocked:"Blocked", failed:"Failed", idle:"Idle", unknown:"Unknown" };
@@ -543,7 +544,7 @@ export default class SmartMateBoard extends View {
   }
   async loadResources(row,cx){
     if(this.actionBusy)return;
-    const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;this.resourcesMessage="Reading task attachments…";this.resourcesKey=key;this.resourcePreview=null;cx.notify();
+    const source=this.source(),key=this.resourceKey(row,source);this.actionBusy=true;this.resourcesMessage="Reading task attachments…";this.resourcesKey=key;this.resourcePreview=null;this.resourceGallery=null;cx.notify();
     try{const value=await firstmateAction(source,{action:"resources",task:row.id,generation:row.generation,root:row.worktree},()=>this.source());
       if(this.resourceTargetIsCurrent(row,source,key)){this.taskResources={key,...value.resources};this.resourcesMessage="Attachments refreshed.";}
     }catch(error){this.resourcesMessage=error.message;this.taskResources=null;}finally{this.actionBusy=false;cx.notify();}
@@ -573,6 +574,80 @@ export default class SmartMateBoard extends View {
       this.resourcesMessage="Verified preview; native source remains separate.";
     }catch(error){this.resourcesMessage=error.message;this.resourcePreview=null;}finally{this.actionBusy=false;cx.notify();}
   }
+  async openResourceDocument(row,item,cx){
+    if(this.actionBusy)return;
+    const source=this.source(),key=this.resourceKey(row,source);
+    this.actionBusy=true;this.resourcesMessage="Verifying report…";cx.notify();
+    try {
+      const {document}=await firstmateAction(source,{action:"resource_document",task:row.id,generation:row.generation,
+        root:row.worktree,key:item.key,sha256:item.sha256},()=>this.source());
+      if(!this.resourceTargetIsCurrent(row,source,key))return;
+      const copy=await cachePreviewBytes(document,document.ext);
+      if(!this.resourceTargetIsCurrent(row,source,key))return;
+      this.resourcesMessage="Report verified.";
+      this.openAttachmentPreview(item,{documentPath:copy.path});
+    }catch(error){if(this.resourceTargetIsCurrent(row,source,key))this.resourcesMessage=error.message;}
+    finally{this.actionBusy=false;cx.notify();}
+  }
+  openAttachmentPreview(item,snapshot){
+    openOverlay({mod:"smart-mate-preview",kind:"window",key:"smartmate-file-preview",width:0.88,height:0.81,
+      props:{path:item.path,snapshot}});
+  }
+  async loadGallery(row,pages,page,cx){
+    if(this.actionBusy)return;
+    const source=this.source(),key=this.resourceKey(row,source);
+    const cards=pages[page].map(item=>({item}));
+    const gallery={key,cards,page};
+    const current=()=>this.resourceGallery===gallery&&this.resourceTargetIsCurrent(row,source,key);
+    this.resourceGallery=gallery;this.actionBusy=true;cx.notify();
+    try {
+      const response=await firstmateAction(source,{action:"resource_gallery",task:row.id,generation:row.generation,
+        root:row.worktree,items:cards.map(({item})=>({key:item.key,sha256:item.sha256}))},()=>this.source());
+      for(const card of cards){
+        if(!current())return;
+        const entry=response.gallery.find(entry=>entry.key===card.item.key);
+        try {
+          if(!entry||entry.error)throw Error(entry?.error??"Thumbnail unavailable.");
+          const snapshot=await cachePreviewBytes(entry,entry.ext);
+          if(!current())return;
+          card.snapshot=snapshot;
+        }catch(error){card.error=error.message;}
+        cx.notify();
+      }
+    }catch(error){if(current())for(const card of cards)card.error=error.message;}
+    finally{this.actionBusy=false;cx.notify();}
+  }
+  galleryView(row,resources,key,t){
+    const items=resources.items.filter(item=>/\.(png|jpe?g|webp)$/i.test(item.path));
+    const gallery=this.resourceGallery?.key===key?this.resourceGallery:null;
+    if(!items.length)return div();
+    const pages=[];
+    let bytes=0;
+    for(const item of items){
+      if(!pages.length||pages.at(-1).length===8||bytes+item.size>5*1024*1024){pages.push([]);bytes=0;}
+      pages.at(-1).push(item);bytes+=item.size;
+    }
+    const page=Math.min(gallery?.page??0,pages.length-1);
+    const load=(index,cx)=>cx.spawn(taskCx=>this.loadGallery(row,pages,index,taskCx));
+    return v_flex().gap(6)
+      .child(h_flex().gap(4).flex_wrap()
+        .child(this.button("open-contact-sheet",gallery?"Refresh thumbnails":"Load screenshot gallery",(_event,cx)=>load(page,cx),t).disabled(this.actionBusy))
+        .when(Boolean(gallery)&&pages.length>1,el=>el
+          .child(this.button("gallery-prev","Previous",(_event,cx)=>load(page-1,cx),t).disabled(this.actionBusy||page===0))
+          .child(div().text_size(10).text_color(t.muted).child(String(page+1)+" / "+pages.length))
+          .child(this.button("gallery-next","Next",(_event,cx)=>load(page+1,cx),t).disabled(this.actionBusy||page+1>=pages.length))))
+      .when(Boolean(gallery),el=>el.child(h_flex().gap(5).flex_wrap().items_start().children(gallery.cards.map(({item,snapshot,error},index)=>{
+        const scale=snapshot?Math.min(130/snapshot.width,85/snapshot.height):1;
+        return v_flex().id("thumbnail-"+index).w(143).p(5).gap(4).bg(t.background).rounded(4)
+          .child(div().truncate().text_size(11).tooltip(item.path).child(item.name))
+          .when(Boolean(snapshot),card=>card.child(div().id("thumbnail-open-"+index).cursor_pointer()
+            .on_click(()=>this.openAttachmentPreview(item,snapshot))
+            .child(image(snapshot.path).w(snapshot.width*scale).h(snapshot.height*scale))))
+          .when(!snapshot,card=>card.child(div().text_size(10).text_color(t.muted).whitespace_normal()
+            .child(error??"Loading…")))
+          .child(this.button("thumbnail-source-"+index,"Copy host path",(_event,cx)=>cx.write_to_clipboard(item.path),t));
+      }))));
+  }
   resourcesView(row,config,t){
     const key=this.resourceKey(row,config),resources=this.taskResources?.key===key?this.taskResources:null;
     const preview=this.resourcePreview?.key===key?this.resourcePreview:null;
@@ -584,12 +659,15 @@ export default class SmartMateBoard extends View {
           div().text_size(11).whitespace_normal().child(`${name}: ${value}`)))))
         .when(resources.warnings.length>0,content=>content.child(div().text_size(10).text_color(t.blocked).whitespace_normal().child(resources.warnings.join("\n"))))
         .when(!resources.items.length,content=>content.child(div().text_size(11).text_color(t.muted).child("No task-bound reports or artifacts available.")))
+        .child(this.galleryView(row,resources,key,t))
         .children(resources.items.map((item,index)=>v_flex().gap(5).p(8).bg(t.background).rounded(4).flex_none()
           .child(div().text_size(12).whitespace_normal().child(item.name))
           .child(div().text_size(10).text_color(t.muted).child(`${item.kind}${item.app?" · "+item.app:""} · ${item.size} bytes`))
           .child(div().text_size(10).text_color(t.dim).tooltip(item.sha256).child("SHA-256 "+item.sha256.slice(0,12)))
           .child(h_flex().gap(5).flex_wrap()
-            .child(this.button("resource-preview-"+index,"Preview",(_e,cx)=>cx.spawn(taskCx=>this.previewResource(row,item,taskCx)),t).disabled(this.actionBusy||item.size>512*1024))
+            .child(/\.(pdf|html?)$/i.test(item.path)
+              ?this.button("resource-preview-"+index,"Open report",(_e,cx)=>cx.spawn(taskCx=>this.openResourceDocument(row,item,taskCx)),t).disabled(this.actionBusy)
+              :this.button("resource-preview-"+index,"Preview",(_e,cx)=>cx.spawn(taskCx=>this.previewResource(row,item,taskCx)),t).disabled(this.actionBusy||item.size>512*1024))
             .child(this.button("resource-copy-"+index,"Copy host path",(_e,cx)=>cx.write_to_clipboard(item.path),t))))))
       .when(preview?.kind==="text",el=>el.child(Editor.new(this.resourceText).h(220).flex_none().text_size(11)))
       .when(preview?.kind==="png",el=>{
