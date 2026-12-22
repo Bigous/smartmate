@@ -1,5 +1,42 @@
 # Validation and evidence
 
+## File preview
+
+The Windows 0.1.21 disposable app rendered CSV cells, Markdown tables and
+highlighted fenced code, a JSON tree, a PNG with zoom controls, and colored logs from local
+fixtures. Node fixtures cover quoted CSV/TSV, JSON search and lossless source
+indentation, image dimensions, cache writes and rejection of a mismatched
+transfer hash. A remote file is read with Python 3 on the clicked executor.
+Node 18+ on the client loads local files, verifies binary transfers and
+launches associated Windows apps. The terminal click, pinned comparison
+gesture and associated Office app launch require interactive acceptance.
+
+Text reads are bounded to 384 KiB and binary images and remote Office copies
+to 5 MiB. The viewer rejects paths outside the resolved preview folder. The
+pinned snapshot stays in memory for the app session. Cached images and remote
+Office copies live under `data/smartmate/file-previews` in the client app home.
+Remote Office copies have no write-back path. The dedicated preview renders
+Markdown without raw HTML or embedded image fetching.
+
+## Terminal references and delivery diffs
+
+The link handler requires a Herdr Desktop build with the terminal link API
+(checked against 0.1.21), the existing client Node/VS Code launcher, and
+Python 3 on a remote executor. Plain slash paths and line suffixes are limited
+to references Herdr recognizes. Bare file names can be located in **Editor →
+Find files**. The handler resolves relative paths from the clicked terminal's
+cwd and verifies remote files against the resolved worktree before previewing.
+
+Node tests cover reference parsing and clicked-pane scoping. The Python Git
+fixture verifies path inventory, per-file comparison with HEAD and a reviewed
+baseline, and rejection after HEAD changes. Native module checks validate
+loadability. The physical click and VS Code Remote SSH handoff remain to be
+checked with two worktrees containing the same reference: click from each pane
+while the other has focus and verify the preview's source, then verify the host,
+file, line and column through its **Open in VS Code** button.
+Repeat after reconnecting for OSC 8 links. Also verify that an outside-worktree
+symlink produces no launch.
+
 ## Release update workflow — 2026-12-02
 
 - A disposable Windows app displayed the toolbar update button and comparison

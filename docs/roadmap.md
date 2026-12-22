@@ -1,5 +1,26 @@
 # Roadmap
 
+## File preview
+
+- [x] Open a common viewer from Files, terminal references, and verified
+  attachment snapshots.
+- [x] Format images, delimited tables, Markdown, JSON, source and logs. Pin a
+  snapshot and compare a second file. Offer VS Code at the original location.
+- [x] Offer Windows-associated opening for local DOCX/XLSX and bounded copies
+  of remote documents.
+- [ ] Verify physical click, pin and associated-app launch in daily use,
+  including terminal references after reconnect.
+
+## Terminal references and delivery navigation
+
+- [x] Enable the owned JavaScript terminal link handler in the SmartMate layout.
+- [x] Copy the active Editor file reference for use in a Firstmate thread.
+- [x] Open revision-checked delivery diffs per path and remember the last file
+  by source, task generation and worktree.
+- [x] Link delivery evidence to its existing task Artifacts view.
+- [ ] Confirm physical terminal clicks against two live worktrees and after
+  reconnecting, including OSC 8 links and client-specific modifiers.
+
 ## Documentation milestone — completed on 2026-11-29
 
 - [x] Project identity and actual status in the README.

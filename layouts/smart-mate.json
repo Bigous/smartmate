@@ -1,6 +1,7 @@
 {
   "id": "smart-mate-root",
   "type": "column",
+  "link_handlers": ["smart-mate-terminal-links"],
   "preview": "layouts/smart-mate.svg",
   "background": "canvas",
   "children": [

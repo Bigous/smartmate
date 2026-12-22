@@ -1,5 +1,68 @@
 import test from "node:test";
 import { fileLaunch } from "../mods/smart-mate-file-menu/launch-target.js";
+import { referencePath, sourcePane } from "../mods/smart-mate-terminal-links/reference.js";
+import { fileAction, resolveEditorTarget } from "../src/context.js";
+import { runInNewContext } from "node:vm";
+
+test("terminal references keep native positions and refuse traversal or foreign file URI hosts",()=>{
+  assert.equal(referencePath({kind:"file",raw:"src/orders.go:42:9",line:42,column:9}),"src/orders.go");
+  assert.equal(referencePath({kind:"file",raw:"src/orders.go#L42-L44",line:42}),"src/orders.go");
+  assert.equal(referencePath({kind:"file",raw:"file:///srv/space%20name/file.go"}),"/srv/space name/file.go");
+  assert.equal(referencePath({kind:"file",raw:"file:///srv/%2e%2e/file.go"}),null);
+  assert.equal(referencePath({kind:"file",raw:"file://other/srv/file.go"}),null);
+  assert.equal(referencePath({kind:"url",raw:"https://example.test"}),null);
+});
+
+test("terminal references bind to the clicked pane even when another worktree is focused",()=>{
+  const source={terminal:"executor/a",pane:"a",tab:"tab",space:"space",machine:"executor",cwd:"/work/a"};
+  const spaces=[{id:"space",machine:"executor",tabs:[{id:"tab"}]}];
+  const panes=[{...source,pane:"b",terminal:"executor/b",cwd:"/work/b",focused:true},{...source,focused:false}];
+  assert.equal(sourcePane(source,spaces,panes).cwd,"/work/a");
+  assert.throws(()=>sourcePane({...source,cwd:"/work/b"},spaces,panes),/clicked terminal changed/);
+});
+
+test("click dispatch opens preview with the verified worktree and refuses a pane that changes during the remote read",async()=>{
+  const source={terminal:"executor/a",pane:"a",tab:"tab",space:"space",machine:"executor",cwd:"/work/a/src"};
+  const clicked={...source,focused:false};
+  const config={launcher:"fixture-code",sshHosts:{executor:"fixture-ssh"},
+    firstmate:{machine:"executor",home:"/fm",session:"session"}};
+  const calls=[];
+  let change=false;
+  const host={
+    layout:()=>({children:[{id:"smart-mate-toolbar",content:{props:config}}]}),
+    openOverlay:overlay=>calls.push({overlay}),
+    spaces:()=>[{id:"space",machine:"executor",tabs:[{id:"tab"}]}],
+    panes:()=>[{...source,terminal:"executor/b",pane:"b",cwd:"/work/b",focused:true},clicked],
+    machines:()=>[{name:"executor",layout:"ready"}],
+    terminals:()=>[{address:source.terminal,labels:{"firstmate.task":"fm-one","firstmate.home":"home-tag"}}],
+    shared:()=>({machine:"executor",home:"/fm",home_tag:"home-tag",receivedAt:Date.now(),tasks:[
+      {id:"one",terminal:"a",session:"session",verified:true,worktree_exists:true,worktree:"/work/a"},
+    ]}),
+    exec:async(command,args,options)=>{
+      calls.push({command,args,options});
+      if(change)clicked.cwd="/work/b";
+      return {code:0,stdout:"/work/a/src/orders.go\n"};
+    },
+    fileAction,resolveEditorTarget,referencePath,sourcePane,
+  };
+  const script=readFileSync(new URL("../mods/smart-mate-terminal-links/link.js",import.meta.url),"utf8")
+    .replace(/^import .*\r?\n/gm,"").replace("export async function","async function");
+  const handle=runInNewContext(script+"\nhandleLink",host);
+  const click={source,link:{kind:"file",raw:"./orders.go:42:9",line:42,column:9}};
+  assert.equal(await handle(click),"handled");
+  assert.equal(calls[0].options.on,"executor");
+  assert.deepEqual(Array.from(calls[0].args.slice(-3)),["/work/a","/work/a/src","./orders.go"]);
+  assert.equal(calls[1].overlay.mod,"smart-mate-preview");
+  assert.equal(calls[1].overlay.props.path,"/work/a/src/orders.go");
+  assert.equal(calls[1].overlay.props.line,42);
+  assert.equal(calls[1].overlay.props.code.command,"fixture-code");
+  assert.deepEqual(Array.from(calls[1].overlay.props.code.args),[
+    "--reuse-window","--remote","ssh-remote+fixture-ssh","--goto","/work/a/src/orders.go:42:9",
+  ]);
+  change=true;
+  await assert.rejects(handle(click),/clicked terminal changed/);
+  assert.equal(calls.filter(call=>call.overlay).length,1);
+});
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";

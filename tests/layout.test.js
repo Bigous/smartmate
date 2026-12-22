@@ -10,6 +10,7 @@ test("compact layout keeps one controller and gives terminal space directly belo
   const all=nodes(layout);
   assert.equal(layout.type,"column");
   assert.equal(layout.titlebar,"none");
+  assert.deepEqual(layout.link_handlers,["smart-mate-terminal-links"]);
   assert.equal(all.filter(node=>["tabs","smart-mate-chrome"].includes(node.content?.mod)).length,1);
   const work=all.find(node=>node.id==="smart-mate-work");
   assert.equal(layout.children[0].content.mod,"smart-mate-chrome");

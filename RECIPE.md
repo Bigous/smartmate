@@ -130,6 +130,14 @@ Node 18+ (`npm run build`); this repository has no npm dependencies.
   context data. Preserve `cloned_from` attribution and never edit shipped Files.
 - `smart-mate-file-menu`: relative/full path copy and argument-preserving local
   VS Code launch. `smart-mate-project-menu`: source-scoped project dropdown.
+- `smart-mate-terminal-links`: handles Herdr-detected terminal file links,
+  verifies the clicked remote worktree, and opens the shared file preview.
+  Register it in the layout root's `link_handlers` list.
+- `smart-mate-preview`: native window for formatted files and side-by-side
+  pinned snapshots, opened by Files, terminal links and verified attachment
+  previews. Its helper reads bounded files and caches verified binary copies
+  under the client app home. Opening DOCX/XLSX invokes Windows Explorer only
+  after the explicit button click.
 - `smart-mate-fleet`: retained original asset/earlier-view source, unused in the
   current layout. Do not restore it or depend on Grand Fleet code/assets.
 - Canonical inputs are `src/context.js`, `src/tasks.js`, `src/launch-code.mjs`,

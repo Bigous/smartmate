@@ -12,10 +12,17 @@ class DeliveryTests(unittest.TestCase):
    module.task_context=lambda home,request: ({},{},root)
    data=module.delivery_execute(root,{})["git"]
    self.assertEqual(data["changed"],1);self.assertIn("demo.txt",data["paths"][0]);self.assertEqual((root/"demo.txt").read_text(),"after");self.assertEqual(len(data["head"]),40)
+   self.assertEqual(data["diff_paths"],["demo.txt"])
+   request={"action":"delivery_diff","head":data["head"],"base":None,"path":"demo.txt"}
+   patch=module.delivery_execute(root,request)["diff"]
+   self.assertEqual(patch["base"],data["head"]);self.assertIn("+after",patch["text"])
    for args in (["add","demo.txt"],["-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-qm","next revision"]):subprocess.run(["git","-C",directory,*args],check=True)
    delta=module.delivery_execute(root,{"base":data["head"]})["git"]
    self.assertEqual(delta["base"],data["head"]);self.assertEqual(len(delta["commits"]),1)
    self.assertTrue(delta["commits"][0].endswith(" next revision"))
+   with self.assertRaisesRegex(ValueError,"revision changed"):module.delivery_execute(root,request)
+   patch=module.delivery_execute(root,{**request,"head":delta["head"],"base":delta["base"]})["diff"]
+   self.assertEqual(patch["base"],data["head"]);self.assertIn("-before",patch["text"])
    self.assertIsNone(module.delivery_execute(root,{"base":"0"*40})["git"]["commits"])
  def test_missing_task_worktree_is_explicit(self):
   module.task_context=lambda home,request: ({},{},None)

@@ -66,6 +66,23 @@ host/home values are placeholders and must be replaced with observed values.
 
 ## Main entry points
 
+- **File preview** opens from a file click in **Files** or Ctrl-click on a
+  recognized terminal reference (Cmd-click on macOS). Preview PNG, JPEG and
+  WebP with zoom, CSV and TSV as searchable tables, Markdown with rendered
+  tables and code blocks, and JSON as a collapsible tree or formatted source.
+  Source and logs support cited lines. Select **Pin** and open another file to
+  compare them side by side. **Open in VS Code** uses the existing Remote SSH
+  configuration and keeps the cited line and column.
+- **Open in Windows** opens DOCX and XLSX in their associated apps. A local
+  document opens directly. A remote document opens a local copy, and edits
+  to that copy stay on the client.
+- **Editor → Copy file reference** copies the loaded file's worktree-relative
+  path and the line field for pasting into the Firstmate thread.
+- **Delivery summary** opens individual file diffs against the reviewed
+  baseline, or the observed HEAD when no baseline is available. It offers to
+  resume the last reviewed file for that task after refreshing evidence.
+  Task reports and attachments open in the existing Artifacts view.
+
 - **Tasks** opens details beside the terminal, with worker, VS Code, PR, and
   artifact actions for the selected task. Collapse the panel to return space
   to the terminal. Split panes use the active theme's focus and border colors.

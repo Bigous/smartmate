@@ -568,8 +568,8 @@ export default class SmartMateBoard extends View {
         }catch(error){await exec("node",[helper,appHome(),sha,"abort",ticket],{timeout:10000}).catch(()=>{});throw error;}
         if(cached.code!==0)throw new Error("Cannot cache verified preview");
         if(!this.resourceTargetIsCurrent(row,source,key))return;
-        this.resourcePreview={key,kind:"png",path:JSON.parse(cached.stdout).path,width:value.preview.width,height:value.preview.height};
-      }else{this.resourceText?.release();this.resourceText=EditorState.new({language:"md",readonly:true,value:value.preview.text});this.resourcePreview={key,kind:"text"};}
+        this.resourcePreview={key,kind:"png",name:item.name,path:JSON.parse(cached.stdout).path,width:value.preview.width,height:value.preview.height};
+      }else{this.resourceText?.release();this.resourceText=EditorState.new({language:"md",readonly:true,value:value.preview.text});this.resourcePreview={key,kind:"text",name:item.name};}
       this.resourcesMessage="Verified preview; native source remains separate.";
     }catch(error){this.resourcesMessage=error.message;this.resourcePreview=null;}finally{this.actionBusy=false;cx.notify();}
   }
@@ -595,10 +595,39 @@ export default class SmartMateBoard extends View {
       .when(preview?.kind==="png",el=>{
         const scale=Math.min(280/preview.width,400/preview.height);
         return el.child(image(preview.path).w(preview.width*scale).h(preview.height*scale));
-      });
+      })
+      .when(Boolean(preview),el=>el.child(this.button("resource-expanded-preview","Open full preview",()=>{
+        const snapshot=preview.kind==="png"?{path:preview.path,width:preview.width,height:preview.height}:{text:this.resourceText.value()};
+        const label=preview.name??"Attachment";
+        const extension=preview.kind==="png"?".png":".md";
+        openOverlay({mod:"smart-mate-preview",kind:"window",key:"smartmate-file-preview",width:0.88,height:0.81,
+          props:{path:label.endsWith(extension)?label:label+extension,snapshot}});
+      },t)));
   }
   deliveryKey(row,source){return JSON.stringify([this.resourceKey(row,source),this.reviewKey(row,source),source?.session]);}
   deliveryReviewKey(row,source){return JSON.stringify([sourceIdentity(source),source?.session,row.id,row.generation,row.worktree]);}
+  recentDeliveryFiles(){
+    try{return JSON.parse(localStorage.getItem("delivery-recent-files")??"{}")??{};}
+    catch{return {};}
+  }
+  async openDeliveryDiff(row,result,path,cx){
+    if(this.actionBusy||!result?.git?.diff_paths?.includes(path))return;
+    const source=this.source(),key=this.deliveryKey(row,source);
+    const current=()=>this.mode==="delivery"&&this.delivery===result&&result.key===key&&
+      this.selected===row.id&&this.resourceTargetIsCurrent(row,source)&&Date.now()-result.at<90000;
+    if(!current()){this.deliveryMessage="Refresh delivery evidence before opening a diff.";cx.notify();return;}
+    this.actionBusy=true;this.deliveryPatch=null;this.deliveryMessage="Reading file diff…";cx.notify();
+    try{
+      const {diff}=await firstmateAction(source,{action:"delivery_diff",task:row.id,generation:row.generation,
+        root:row.worktree,head:result.git.head,base:result.git.base,path},()=>this.source());
+      if(!current())return;
+      if(diff?.head!==result.git.head||diff.path!==path||diff.base!==(result.git.base??result.git.head))throw new Error("Diff revision mismatch; refresh delivery evidence.");
+      this.deliveryPatch={result,path,text:diff.text};
+      const entries=this.recentDeliveryFiles(),recentKey=this.deliveryReviewKey(row,source);
+      localStorage.setItem("delivery-recent-files",JSON.stringify(Object.fromEntries([...Object.entries(entries).filter(([id])=>id!==recentKey),[recentKey,path]].slice(-24))));
+      this.deliveryMessage="Current worktree diff against "+diff.base.slice(0,12)+".";
+    }catch(error){if(current())this.deliveryMessage=error.message;}finally{this.actionBusy=false;cx.notify();}
+  }
   async refreshDelivery(row,cx){
     if(this.actionBusy)return;
     const source=this.source(),key=this.deliveryKey(row,source);this.actionBusy=true;
@@ -622,6 +651,8 @@ export default class SmartMateBoard extends View {
     const reviewKey=this.deliveryReviewKey(row,config);
     const baseline=(shared("smartmate.deliveryReviews")??{})[reviewKey];
     const observation=result?deliveryObservation(result):null;
+    const recent=this.recentDeliveryFiles()[reviewKey];
+    const patch=this.deliveryPatch?.result===result?this.deliveryPatch:null;
     const field=(label,value)=>v_flex().gap(3).flex_none().child(div().text_size(10).text_color(t.muted).child(label)).child(div().text_size(11).whitespace_normal().child(value));
     return v_flex().px(12).pb(12).gap(9).flex_1().min_h(0).overflow_y_scrollbar()
       .child(this.button("delivery-back","← Back to task",(_e,cx)=>{this.mode="tasks";cx.notify();},t))
@@ -645,11 +676,20 @@ export default class SmartMateBoard extends View {
         },t).disabled(stale||!(observation?.head||observation?.checks||observation?.artifacts))))
       .child(field("GIT",git?git.branch+" · "+git.head+" · "+git.changed+" changed path(s)":"Unknown / unavailable"))
       .when(Boolean(git),el=>el.child(field("WORKTREE CHANGES",git.paths.join("\n")||"No changed paths observed")))
+      .when(Boolean(git?.diff_paths?.length),el=>el
+        .child(field("FILE DIFFS",git.base?"Compared with the reviewed baseline":"Compared with the observed HEAD"))
+        .when(git.diff_paths.includes(recent),view=>view.child(this.button("delivery-resume-diff","Resume diff · "+recent,(_e,cx)=>cx.spawn(taskCx=>this.openDeliveryDiff(row,result,recent,taskCx)),t).disabled(stale||this.actionBusy)))
+        .children(git.diff_paths.map((path,index)=>this.button("delivery-file-"+index,path,(_e,cx)=>cx.spawn(taskCx=>this.openDeliveryDiff(row,result,path,taskCx)),t).disabled(stale||this.actionBusy))))
+      .when(Boolean(patch)&&!stale,el=>el.child(field(patch.path,patch.text||"No diff available for this file.")))
       .when(Boolean(git?.truncated),el=>el.child(field("LIMIT","Only the first 80 changed paths are shown.")))
       .child(field("PR / REVISION",pr?pr.state+" · "+pr.title+" · "+(pr.revision_matches===true&&git?.head===pr.head?"PR, recorded task and observed worktree revisions match":"Revision match is not confirmed"):(row.pr?"Recorded link only · "+row.pr:"No PR recorded")))
       .child(field("CHECKS",pr?.checks?.length?pr.counts.passed+" passed · "+pr.counts.failed+" failed · "+pr.counts.pending+" pending · "+pr.counts.unknown+" unknown":"Unknown; no check verdict returned"))
       .child(field("VALIDATION",result?.review?.validation?.source==="run-step"?(result.review.validation.state??"unknown")+" · "+(result.review.validation.detail??""):"No current pipeline verdict"))
       .child(field("REPORTS / ARTIFACTS",result?.resources?result.resources.items.map(item=>item.name+" · "+item.kind).join("\n")||"No verified attachments":"Not read / unavailable"))
+      .when(Boolean(result?.resources?.items.length),el=>el.child(this.button("delivery-artifacts","Open task reports / artifacts",(_e,cx)=>{
+        setShared("smartmate.artifactIntent",{id:Date.now()+"-delivery",preferTask:true});
+        setShared("smartmate.taskView","artifacts");cx.notify();
+      },t)))
       .when(Boolean(result?.resources?.warnings?.length),el=>el.child(field("ATTACHMENT WARNINGS",result.resources.warnings.join("\n"))))
       .child(field("RUNBOOK JOBS",result?.jobs?result.jobs.filter(job=>job.root===row.worktree).map(job=>job.label+" · "+job.state.stage+" · exit "+(job.state.exit_code??"unknown")).join("\n")||"No jobs recorded for this worktree":"Not read / unavailable"))
       .children(Object.entries(result?.errors??{}).map(([name,error])=>field(name.toUpperCase()+" UNAVAILABLE",error)))

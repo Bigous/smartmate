@@ -279,9 +279,19 @@ export default class SmartMateTools extends View {
         .when(Boolean(this.code),el=>el
           .child(div().flex_1().min_h(0).rounded(4).overflow_hidden().bg(t.background)
             .child(Editor.new(this.code).size_full().font_family(settings().font_family).text_size(12)))
-          .child(h_flex().gap(6).items_center()
+          .child(h_flex().gap(6).flex_wrap().items_center()
             .child(div().text_size(10).text_color(t.muted).child("Line"))
             .child(field(this.line).w(50))
+            .child(button("smartmate-copy-reference","Copy file reference",async cx=>{
+              const current=this.target();
+              if(!this.loaded||!sameTarget(this.loaded.target,current))return;
+              const line=Number(this.line.value());
+              if(!Number.isSafeInteger(line)||line<1||line>10000000){
+                this.message="Enter a valid line number.";cx.notify();return;
+              }
+              cx.write_to_clipboard(this.loaded.path.slice(current.folder.length+1)+":"+line);
+              this.message="File reference copied.";cx.notify();
+            },false,!editable))
             .child(button("file-pin","Pin / unpin file",async cx=>{this.rememberFile(this.loaded.target,this.loaded.path,true);cx.notify();},false,!editable))
             .child(button("smartmate-file-code","VS Code",cx=>this.openFile(cx)))
             .child(div().flex_1())
