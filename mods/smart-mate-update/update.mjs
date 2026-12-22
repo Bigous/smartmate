@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { install, readManifest } from "./install-core.mjs";
-import { findUpdate, repository, validCommit } from "./releases.mjs";
+import { findUpdate, repository, reviewUpdate, validCommit } from "./releases.mjs";
 
 const script = fileURLToPath(import.meta.url);
 const home = realpathSync(resolve(dirname(script), "../.."));
@@ -22,9 +22,9 @@ function git(cwd, ...args) {
   return result.stdout.trim();
 }
 
-function status(request, stage, message) {
+function status(request, stage, message, candidate) {
   const path = receipt + "." + process.pid;
-  writeFileSync(path, JSON.stringify({request, stage, message, at:Date.now()}));
+  writeFileSync(path, JSON.stringify({request, stage, message, candidate, at:Date.now()}));
   renameSync(path, receipt);
 }
 
@@ -33,8 +33,9 @@ async function apply(base, head, request) {
   try {
     const installed = readManifest(home).revision;
     if (installed?.commit !== base) throw new Error("The installed version changed. Check again.");
-    const available = await findUpdate(installed, undefined, {log:false});
-    if (available?.latest.commit !== head) throw new Error("The latest published release changed. Check again.");
+    const reviewed = await reviewUpdate(installed, head);
+    if (reviewed.stage === "superseded") return reviewed;
+    const available = reviewed.release;
     const work = mkdtempSync(join(tmpdir(), "smartmate-release-"));
     try {
       git(work, "init", "--quiet", "--template=");
@@ -45,9 +46,9 @@ async function apply(base, head, request) {
       git(work, "checkout", "--quiet", "--detach", head);
       install(home, null, {sourceRoot:work, allowDaily:true, expectedRevision:base, revision:{...available.latest, local:false}});
     } finally { rmSync(work, {recursive:true, force:true, maxRetries:3, retryDelay:100}); }
-    status(request, "done", "Installed " + available.latest.tag + ".");
+    return {stage:"done",message:"Installed " + available.latest.tag + "."};
   } catch (error) {
-    status(request, "failed", error.message);
+    return {stage:"failed",message:error.message};
   }
 }
 
@@ -71,8 +72,11 @@ async function main() {
   }
   if (action === "worker") {
     if (readFileSync(lock,"utf8") !== request) throw new Error("The update request is no longer active.");
-    try { return await apply(base,head,request); }
+    let result;
+    try { result = await apply(base,head,request); }
     finally { unlinkSync(lock); }
+    status(request,result.stage,result.message,result.candidate);
+    return;
   }
   throw new Error("Unknown update operation.");
 }

@@ -81,9 +81,14 @@ export default class SmartMateChrome extends View {
     });
   }
   showUpdate(){
-    const candidate=this.availableUpdate;
+    const candidate=this.updateCandidate();
     if(!candidate||candidate.latest.commit===shared("smartmate.updateApplied"))return;
     openOverlay({mod:"smart-mate-update",kind:"dialog",modal:true,width:0.55,height:0.65,props:{candidate}});
+  }
+  updateCandidate(){
+    const replacement=shared("smartmate.updateReplacement");
+    if(replacement&&replacement.previous===this.availableUpdate?.latest.commit)return replacement.candidate;
+    return this.availableUpdate;
   }
   checkForUpdate(cx){
     if(this.updateChecking)return;
@@ -100,6 +105,11 @@ export default class SmartMateChrome extends View {
           if(receipt?.request===pending.id&&receipt.stage==="done"){
             this.availableUpdate=null;
             setShared("smartmate.updateApplied",pending.head);
+          }
+          if(receipt?.request===pending.id&&receipt.stage==="superseded"&&shared("smartmate.updateRequest")?.id===pending.id){
+            setShared("smartmate.updateReplacement",{id:pending.id,previous:pending.head,
+              candidate:receipt.candidate??null,message:receipt.message});
+            setShared("smartmate.updateRequest",null);
           }
           if(now-pending.at>180000&&shared("smartmate.updateRequest")?.id===pending.id)setShared("smartmate.updateRequest",null);
         }
@@ -186,6 +196,7 @@ export default class SmartMateChrome extends View {
     if(this.activeTab!==tabs[active]?.id){this.activeTab=tabs[active]?.id;if(active>=0)this.scroll.scroll_to_item(active);}
     const selected=panel?.hidden?null:logicalPanel(body,shared("smartmate.toolSection")??"edit",shared("smartmate.taskView")??"tasks");
     const compact=this.width<1400, w=window();
+    const update=this.updateCandidate();
     const source=taskSource(props()??{},space?.machine,shared("smartmate.activeTaskHomes")??{});
     const attention=attentionSummary(shared("smartmate.fleetSnapshot"),shared("smartmate.snapshot"),source,shared("smartmate.attentionSeen")??{});
     const stop=(_event,cx)=>cx.stop_propagation();
@@ -234,10 +245,10 @@ export default class SmartMateChrome extends View {
         .on_mouse_down("left",stop)
         .on_click(()=>{if(target){setShared("smartmate.editorRequest",target);run("smart-mate-context.open");}})
         .child(svg("mods/smart-mate-chrome/code.svg").size(14)).when(this.width>950,el=>el.child("VS Code")))
-      .when(Boolean(this.availableUpdate)&&this.availableUpdate.latest.commit!==shared("smartmate.updateApplied"),el=>el.child(
+      .when(Boolean(update)&&update.latest.commit!==shared("smartmate.updateApplied"),el=>el.child(
         h_flex().id("smartmate-update-available").h(27).px(8).flex_none().items_center().rounded(5).cursor_pointer()
           .bg(t.accent).text_color(t.background).text_size(11).font_semibold()
-          .tooltip("SmartMate " + this.availableUpdate.latest.tag + " is available").accessibility_label("SmartMate update available")
+          .tooltip("SmartMate " + update.latest.tag + " is available").accessibility_label("SmartMate update available")
           .on_mouse_down("left",stop).on_click(()=>this.showUpdate()).child("Update")))
       .when(Boolean(w?.buttons),el=>el.child(div().w(8).flex_none())
         .child(windowButton("smartmate-window-minimize","Minimize","win-min","window.minimize"))

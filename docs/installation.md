@@ -103,6 +103,9 @@ startup and every 30 minutes. An **Update** button beside VS Code appears when
 the published release is ahead of the installed revision. It opens a dialog
 with both versions and the incoming commits. **Apply latest version** fetches
 and verifies the release commit before applying it to this Desktop client.
+If a newer release supersedes the version in the open dialog, SmartMate
+refreshes the comparison from the installed version and waits for another
+click on **Apply latest version**.
 Git and Node 18 or newer must be available locally.
 
 The updater preserves the installed personal configuration and follows the

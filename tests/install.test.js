@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, dirname, basename } from "node:path";
 import { install, uninstall } from "../scripts/install.mjs";
 import { install as applyPackage, readManifest } from "../mods/smart-mate-update/install-core.mjs";
-import { findUpdate } from "../mods/smart-mate-update/releases.mjs";
+import { findUpdate, reviewUpdate } from "../mods/smart-mate-update/releases.mjs";
 
 test("installation is repeatable and preserves unrelated or modified files", () => {
   const home = mkdtempSync(join(tmpdir(), "smartmate-install-test-"));
@@ -94,4 +94,23 @@ test("release discovery hides current and divergent revisions and reads paged co
   status = "diverged";
   assert.equal(await findUpdate(installed,request),null);
   assert.equal(await findUpdate(installed,async()=>null),null);
+});
+
+test("a superseded release returns the complete replacement changelog before installation",async()=>{
+  const installed={commit:"a".repeat(40),tag:"v0.1.0"};
+  const reviewed="b".repeat(40);
+  const latest={commit:"c".repeat(40),tag:"v0.3.0"};
+  const candidate={installed,latest,total:2,commits:[{commit:"b",subject:"First"},{commit:"c",subject:"Second"}]};
+  const lookups=[];
+  const lookup=async(base,_request,options)=>{
+    assert.equal(base,installed);
+    lookups.push(options?.log??true);
+    return options?.log===false?{installed,latest,total:2}:candidate;
+  };
+  const result=await reviewUpdate(installed,reviewed,lookup);
+  assert.equal(result.stage,"superseded");
+  assert.equal(result.candidate,candidate);
+  assert.deepEqual(lookups,[false,true]);
+  assert.equal((await reviewUpdate(installed,latest.commit,lookup)).release.latest.commit,latest.commit);
+  assert.equal((await reviewUpdate(installed,reviewed,async()=>null)).candidate,null);
 });

@@ -42,3 +42,16 @@ export async function findUpdate(installed, request = github, {log = true} = {})
     })).reverse(),
   };
 }
+
+export async function reviewUpdate(installed, reviewedHead, lookup = findUpdate) {
+  const release = await lookup(installed, undefined, {log:false});
+  if (release?.latest.commit === reviewedHead) return { release };
+  const candidate = release ? await lookup(installed) : null;
+  return {
+    stage: "superseded",
+    candidate,
+    message: candidate
+      ? "The latest published version changed. Review the refreshed changes, then apply the update."
+      : "There is no newer published version available.",
+  };
+}

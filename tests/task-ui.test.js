@@ -42,6 +42,36 @@ function fixture(){
   return {source,rows,profiles,props,runtime,shared,calls,opened,cx,context,view,theme,find,flush,body,panel,setFocus:value=>focus=value};
 }
 
+test("the open update dialog replaces a superseded changelog and waits for another click",async()=>{
+  const state={},calls=[];
+  const installed={commit:"a".repeat(40),tag:"v0.1.0"};
+  const original={installed,latest:{commit:"b".repeat(40),tag:"v0.2.0"},total:1,commits:[{commit:"b",subject:"First change"}]};
+  const latest={installed,latest:{commit:"c".repeat(40),tag:"v0.3.0"},total:2,commits:[...original.commits,{commit:"c",subject:"Second change"}]};
+  let receipt;
+  const context={View:class{},div:()=>element(),h_flex:()=>element(),v_flex:()=>element(),
+    props:()=>({candidate:original}),theme:()=>({}),appHome:()=>"/test",shared:key=>state[key],
+    setShared:(key,value)=>state[key]=value,readTextFile:async()=>JSON.stringify(receipt),
+    exec:async(_program,args)=>{calls.push(args);return {code:0};}};
+  const view=load("mods/smart-mate-update/main.js","SmartMateUpdate",context);
+  const cx={notify:()=>{},timer:{every:()=>{}}};
+  view.init(null,cx);
+  await view.apply(original,cx);
+  receipt={request:state["smartmate.updateRequest"].id,stage:"superseded",
+    candidate:latest,message:"The latest published version changed."};
+  await view.poll(cx);
+  const rendered=text(view.render());
+  assert.match(rendered,/v0\.3\.0/);
+  assert.match(rendered,/2 incoming commit/);
+  assert.match(rendered,/First change.*Second change/);
+  assert.match(rendered,/latest published version changed/);
+  assert.equal(state["smartmate.updateRequest"],null);
+  await view.apply(original,cx);
+  assert.equal(calls.length,1);
+  await view.apply(view.candidate,cx);
+  assert.equal(calls.length,2);
+  assert.equal(calls[1][3],latest.latest.commit);
+});
+
 test("Changes commits the staged revision while leaving unstaged edits and new files alone",async()=>{
   const root=mkdtempSync(join(tmpdir(),"smartmate-index-"));
   const git=(...args)=>{
