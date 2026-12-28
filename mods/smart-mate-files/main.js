@@ -4,7 +4,8 @@
 // A lazy file browser for the focused pane's folder, with bounded read-only previews.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, focused, exec, watchFolder, theme, window, openOverlay, props, run, shared, setShared } from "herdr";
+import { appHome, spaces, panes, focused, exec, watchFolder, theme, window, openOverlay, props, run, shared, setShared } from "herdr";
+import { uploadFiles } from "./upload.js";
 import { filePaths } from "./paths.js";
 import { openDockedPreview, previewRequests } from "./preview-dock.js";
 
@@ -68,6 +69,7 @@ function location() {
 }
 const key = () => JSON.stringify(location());
 const PER_FOLDER = 500, TOTAL = 5000;
+const blankDropRow = Symbol("Files background");
 const iconByType = new Map([
   ...["js", "ts", "jsx", "tsx", "py", "go", "rs", "css", "html", "sh"].map(ext => [ext, "code"]),
   ...["json", "yaml", "yml", "toml", "csv", "sql"].map(ext => [ext, "data"]),
@@ -113,6 +115,20 @@ export default class Files extends View {
     const refocused = active && this.windowActive === false;
     this.windowActive = active;
     if (!context) return;
+    const request = shared("smartmate.filesAction");
+    if (request && request.context === context.key) {
+      setShared("smartmate.filesAction", null);
+      if (request.open) this.show(request.open);
+      else {
+        if (request.removed) for (const path of this.folders) {
+          if (path === request.removed || path.startsWith(request.removed + "/")) {
+            this.folders.delete(path);
+            this.entries.delete(path);
+          }
+        }
+        context.catchUp = true;
+      }
+    }
     if (refocused && (context.dirtyAt || !context.watch)) context.catchUp = true;
     if (!active || this.loading) return;
     const now = Date.now();
@@ -157,6 +173,8 @@ export default class Files extends View {
     const { cwd, on } = location(), next = key();
     const visiting = next !== this.context?.key;
     if (visiting) {
+      this.highlightDrop(null, cx);
+      this.dropStatus = null;
       if (this.context) {
         this.saved.set(this.context.key, { folders: this.folders });
         this.context.watch?.pending?.cancel();
@@ -175,12 +193,14 @@ export default class Files extends View {
       return;
     }
     if (this.loading) return;
+    const afterDrop = Boolean(context.refreshAfterDrop);
+    context.refreshAfterDrop = false;
     if (context.catchUp && !context.dirtyAt) context.dirtyAt = now + 1;
     const request = {
       after: visiting ? now + 1 : context.dirtyAt || (context.lastStatus ?? -1) + 1,
       visiting,
       urgent: visiting || context.catchUp,
-      allowInactive: visiting,
+      allowInactive: visiting || afterDrop,
     };
     context.catchUp = false;
     context.pollAt = context.watchAt = now + 10000;
@@ -194,6 +214,7 @@ export default class Files extends View {
           if (!this.current(context)) return;
           await this.loadFolder(path, context);
         }
+        cx.notify();
         const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on }).catch(() => null);
         if (!this.current(context)) return;
         const marks = {}, deleted = new Map();
@@ -231,7 +252,10 @@ export default class Files extends View {
         this.marks = marks; this.deleted = deleted; this.error = null;
       } catch (e) { if (this.current(context)) this.error = String(e); }
       finally {
-        if (this.context === context) this.loading = false;
+        if (this.context === context) {
+          this.loading = false;
+          if (context.refreshAfterDrop && this.current(context)) this.refresh(cx);
+        }
         cx.notify();
       }
     });
@@ -277,6 +301,109 @@ export default class Files extends View {
       { panes, run, shared, setShared });
   }
 
+  menu(path, directory, cx) {
+    cx.stop_propagation();
+    const target = path ? filePaths(this.root, path) : { full: this.root };
+    openOverlay({ mod: "smart-mate-file-menu", kind: "popup", width: 224,
+      props: { ...target, path, directory, root: this.root, machine: this.on ?? null,
+        context: this.context.key, space: spaces().find(space => space.active)?.id,
+        pane: focused()?.pane, launcher: props()?.launcher ?? "code", sshHosts: props()?.sshHosts ?? {} } });
+  }
+
+  drop(path, paths, cx) {
+    this.highlightDrop(null, cx);
+    if (!paths?.length) return;
+    cx.stop_propagation();
+    const context = this.context;
+    const machine = context.on;
+    const alias = machine ? props()?.sshHosts?.[machine] ?? machine : null;
+    const destination = path ? filePaths(this.root, path).full : this.root;
+    const count = paths.length;
+    const status = { text: machine ? "Uploading via SCP…" : "Copying…" };
+    this.dropStatus = status;
+    cx.notify();
+    cx.spawn(async cx => {
+      try {
+        if (machine) {
+          await uploadFiles({ machine, destination, alias, paths }, { exec, appHome });
+        } else {
+          const result = await exec("node", [appHome() + "/mods/smart-mate-file-menu/filesystem.mjs",
+            "copy", destination, ...paths], { timeout: 120000 });
+          if (result.code !== 0) throw new Error(result.stderr?.trim() || "Copy failed.");
+        }
+        status.text = count === 1 ? "Copied 1 item." : `Copied ${count} items.`;
+      } catch (error) {
+        status.text = error.message;
+        status.error = true;
+      } finally {
+        if (this.current(context)) {
+          context.catchUp = true;
+          context.refreshAfterDrop = true;
+          this.refresh(cx);
+        }
+        cx.notify();
+      }
+    });
+  }
+
+  highlightDrop(path, cx) {
+    if (this.dropTarget === path) return;
+    this.dropExpansion?.cancel();
+    this.dropExpansion = null;
+    this.dropPoint = null;
+    this.dropRow = null;
+    this.dropTarget = path;
+    cx.notify();
+  }
+
+  hoverDrop(row, path, event, cx) {
+    if (event.pressed_button !== "left") return;
+    this.highlightDrop(path, cx);
+    if (this.dropRow !== row) {
+      this.dropRow = row;
+      cx.notify();
+    }
+    if (!path || row !== path || this.folders.has(path)) return;
+    const { x, y } = event.position;
+    if (this.dropPoint?.x === x && this.dropPoint?.y === y) return;
+    this.dropPoint = { x, y };
+    this.dropExpansion?.cancel();
+    const context = this.context;
+    this.dropExpansion = cx.spawn(async cx => {
+      await cx.sleep(1000);
+      this.dropExpansion = null;
+      if (this.current(context) && this.dropTarget === path && !this.folders.has(path)) {
+        const slash = path.lastIndexOf("/");
+        const parent = slash < 0 ? "" : path.slice(0, slash);
+        const name = path.slice(slash + 1);
+        if (this.entries.get(parent)?.some(entry => entry.name === name && entry.dir)) this.toggle(path, cx);
+      }
+    });
+  }
+
+  dropZone(element, row, path, t) {
+    return element.on_drop((event, cx) => this.drop(path, event.paths, cx))
+      .when(!this.on || this.root?.startsWith("/"), zone => zone
+        // GPUI reports external file movement as a mouse move with Left held.
+        .on_mouse_move((event, cx) => this.hoverDrop(row, path, event, cx))
+        .when(this.dropTarget === row, el => el.bg(t.selected).border_1().border_color(t.accent))
+        .when(this.dropRow === row, active => active
+          .on_window_mouse_up("left", (_event, cx) => {
+            const point = this.dropPoint;
+            cx.spawn(async cx => {
+              await cx.sleep(0);
+              if (this.dropRow === row && this.dropPoint === point) this.highlightDrop(null, cx);
+            });
+          })
+          .on_window_mouse_move((event, cx) => {
+            const { x, y } = event.local_position;
+            if (this.dropRow === row && (event.pressed_button !== "left" ||
+                x < 0 || y < 0 || x >= event.bounds.width || y >= event.bounds.height)) {
+              this.highlightDrop(null, cx);
+            }
+          })));
+  }
+
   rows(prefix, depth, out, t) {
     if (out.length >= TOTAL || depth > 40) return out;
     const entries = this.entries.get(prefix);
@@ -292,15 +419,11 @@ export default class Files extends View {
       const iconColor = entry.dir ? t.muted : { code: t.ansi4, data: t.ansi3, image: t.ansi5 }[type] ?? t.muted;
       const statusColor = { A: t.ansi2, D: t.ansi1, U: t.ansi5, M: t.ansi3 }[mark] ?? t.foreground;
       out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7)
-        .when(!entry.missing, el => el.cursor_pointer().hover(s => s.bg(t.hover))
-        .on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.show(path))
-        .on_mouse_down("right", (_e, cx) => {
-          cx.stop_propagation();
-          openOverlay({ mod: "smart-mate-file-menu", kind: "popup", width: 224,
-            props: {...filePaths(this.root,path),root:this.root,machine:this.on??null,
-              space:spaces().find(space=>space.active)?.id,pane:focused()?.pane,
-              launcher:props()?.launcher??"code",sshHosts:props()?.sshHosts??{}} });
-        }))
+        .when(!entry.missing, el => this.dropZone(
+          el.cursor_pointer().when(this.dropTarget !== path, row => row.hover(s => s.bg(t.hover)))
+            .on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.show(path))
+            .on_mouse_down("right", (_e, cx) => this.menu(path, Boolean(entry.dir), cx)),
+          path, entry.dir ? path : prefix, t))
         .child(entry.dir ? svg(`mods/smart-mate-files/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.dim) : div().w(12).flex_none())
         .child(svg(`mods/smart-mate-files/${icon}.svg`).size(14).flex_none().text_color(iconColor))
         .child(div().flex_1().min_w(0).truncate().text_color(statusColor).child(entry.name))
@@ -316,12 +439,19 @@ export default class Files extends View {
     const t = theme();
     return v_flex().id("files").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)
       .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+        .when(Boolean(this.root), el => this.dropZone(el.id("files-header")
+          .on_mouse_down("right", (_event, cx) => this.menu("", true, cx)), "", "", t))
         .when(location().browse, el => el.child(div().id("files-back-to-terminal").cursor_pointer()
           .tooltip("Back to terminal folder").on_click(() => setShared("smartmate.filesFolder", null)).child("←")))
         .child(div().font_semibold().child("Files"))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(this.root?.split(/[\\/]/).pop() ?? "")))
       .child(v_flex().id("files-tree").flex_1().min_h(0).overflow_y_scrollbar().p(6).children(this.rows("", 0, [], t))
-        .when(Boolean(this.error) || (!this.entries.get("")?.length && !this.deleted?.get("")?.length), el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
-        .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total"))));
+        .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))
+        .child(v_flex().id("files-background").flex_1().min_h(24)
+          .when(Boolean(this.root), el => this.dropZone(el, blankDropRow, "", t))
+          .when(Boolean(this.error) || (!this.entries.get("")?.length && !this.deleted?.get("")?.length), el => el
+            .child(div().p(8).text_size(12).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))))
+      .when(Boolean(this.dropStatus), el => el.child(div().flex_none().px(8).py(6).text_size(11)
+        .text_color(this.dropStatus.error ? t.blocked : t.dim).whitespace_normal().child(this.dropStatus.text)));
   }
 }

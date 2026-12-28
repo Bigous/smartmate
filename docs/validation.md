@@ -221,3 +221,33 @@ presentation review are recorded in [publication review](publication-review.md).
 Run scripts/validate-clean-install.mjs --gui to reproduce the isolated Windows
 check. First-run welcome observation and automated onboarding preparation are
 separate from physical welcome interaction. No remote connection is configured.
+## Files menu and external drops
+
+Windows local file and folder drops were confirmed in daily use. The SCP
+round trip between Windows and a disposable fixture on `bigous-dev` preserved
+file bytes and empty directories, accepted spaces and brackets in paths,
+preserved an existing destination, and removed staging data. The round-trip
+fixture exercised the transfer helpers independently of the graphical drag
+and folder picker.
+
+- In a disposable worktree, right-click a file and a folder. Verify that
+  filesystem commands appear before the separator and the existing path
+  and VS Code commands appear below it.
+- Create entries from a file row, a folder row and the Files header. Cancel
+  deletion, then confirm deletion of an empty folder and a nonempty folder.
+  Check the additional warning and the refreshed tree.
+- On Windows, drag files from Explorer onto a local folder row and the Files
+  header or empty area. Verify the copied bytes, that the tree refreshes
+  without switching spaces, and that a same-name file is preserved.
+  Drop onto a nested file and a root file. Verify each copy lands alongside
+  the file and highlights the parent folder or the Files header respectively.
+  Verify the highlight clears after the drop.
+  Drop a folder containing nested and empty subfolders. Verify the directory
+  structure and bytes, then repeat the drop and verify the existing copy
+  remains intact.
+  Hold the pointer still on a collapsed folder for one second. Verify it
+  expands and a child folder can receive the same drag. Move or drop before
+  the delay and verify the previous folder does not expand.
+  Repeat on a remote Linux folder over an existing SSH connection. Verify
+  both the upload and a same-name collision. Then use **Download…** to
+  retrieve the folder locally and compare its contents.

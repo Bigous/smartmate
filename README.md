@@ -109,8 +109,18 @@ host/home values are placeholders and must be replaced with observed values.
   becomes a delivery verdict. Refreshing does not run tests or merge a PR.
 - **Editor → Find files** searches tracked/nonignored worktree paths and opens
   results here or in VS Code. Existing unsaved drafts are preserved.
-- **Files → right-click** offers Copy Relative Path, Copy Full Path and Open in
-  VSCode for the clicked file/folder. Full paths stay on the execution host.
+- **Files → right-click** offers Open, New File, New Folder and Delete before
+  the existing path and VS Code commands. Right-click the Files header to
+  create an entry in the displayed folder. Delete is permanent and asks for
+  confirmation, with an additional warning when the folder contains entries.
+- **Files → drop files or folders** from the system file manager onto a
+  folder row to copy them without overwriting existing entries. Drop onto the
+  Files header or empty space to copy into the displayed root. Folder copies
+  include files and subfolders.
+  Dropping onto a file copies into its containing folder. The highlight
+  marks the destination. Remote Linux folders use OpenSSH SCP with the
+  configured SSH alias or machine name. **Download…** copies an entry from
+  a remote Files menu to a folder chosen on the client.
 - **Artifacts** shares the task-resource viewer and supports held/completed
   tasks without a live worker. Native Craft sessions remain external.
 

@@ -1,5 +1,17 @@
 # Roadmap
 
+## Files operations and transfers
+
+- [x] Open, create, and delete entries from the Files menu with explicit
+  confirmation for deletion.
+- [x] Copy local files and folders by dropping onto a folder, a file's parent,
+  or the displayed root. Highlight the destination, expand hovered folders,
+  and refresh the tree after copying.
+- [x] Upload to remote Linux workspaces over SCP and download remote entries
+  through a local folder picker.
+- [ ] Verify external drag and drop with additional clients. Dragging from
+  Files directly into a system file manager requires a native Herdr API.
+
 ## File preview
 
 - [x] Open a common viewer from Files, terminal references, and verified
