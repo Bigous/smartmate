@@ -251,3 +251,7 @@ and folder picker.
   Repeat on a remote Linux folder over an existing SSH connection. Verify
   both the upload and a same-name collision. Then use **Download…** to
   retrieve the folder locally and compare its contents.
+
+An absolute terminal reference can open outside the displayed folder on the
+clicked terminal's machine. The regression fixture covers a remote file outside
+the worktree without a VS Code SSH alias and retains stale-pane rejection.

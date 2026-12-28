@@ -33,6 +33,7 @@ test("click dispatch opens preview with the verified worktree and refuses a pane
   const calls=[];
   let change=false;
   let kind="file";
+  let outside=false;
   let existing=false;
   const state={};
   const host={
@@ -51,7 +52,7 @@ test("click dispatch opens preview with the verified worktree and refuses a pane
     exec:async(command,args,options)=>{
       calls.push({command,args,options});
       if(change)clicked.cwd="/work/b";
-      return {code:0,stdout:JSON.stringify({kind,path:kind==="file"?"/work/a/src/orders.go":"/work/a/src"})};
+      return {code:0,stdout:JSON.stringify({kind,path:outside?"/srv/manual/README.md":kind==="file"?"/work/a/src/orders.go":"/work/a/src"})};
     },
     fileAction,resolveEditorTarget,referencePage,referencePath,sourcePane,openDockedPreview,
   };
@@ -88,6 +89,16 @@ test("click dispatch opens preview with the verified worktree and refuses a pane
   assert.equal(calls[2].value.path,"/work/a/src");
   assert.equal(calls[3].args.child,"files");
   assert.equal(calls[4].command,"layout.show");
+  calls.length=0;
+  kind="file";
+  outside=true;
+  delete config.sshHosts.executor;
+  assert.equal(await handle({source,link:{kind:"file",raw:"/srv/manual/README.md"}}),"handled");
+  assert.equal(calls[0].options.on,"executor");
+  assert.equal(calls[1].value.tab.root,"/srv/manual");
+  assert.equal(calls[1].value.tab.path,"/srv/manual/README.md");
+  assert.equal(calls[1].value.tab.code,null);
+  config.sshHosts.executor="fixture-ssh";
   change=true;
   await assert.rejects(handle(click),/clicked terminal changed/);
   assert.equal(calls.filter(call=>call.command==="pane.split").length,0);

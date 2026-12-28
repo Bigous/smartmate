@@ -9,12 +9,13 @@ root, cwd, reference = map(pathlib.Path, sys.argv[1:])
 try:
     file = (cwd / reference).resolve(strict=True)
     resolved_root = root.resolve(strict=True)
-    if file != resolved_root and resolved_root not in file.parents:
+    if not pathlib.Path(reference).is_absolute() and file != resolved_root and resolved_root not in file.parents:
         sys.exit(1)
     kind = "directory" if file.is_dir() else "file" if file.is_file() else None
     if not kind:
         sys.exit(1)
-    print(json.dumps({"kind": kind, "path": str(root / file.relative_to(resolved_root))}))
+    path = file if pathlib.Path(reference).is_absolute() else root / file.relative_to(resolved_root)
+    print(json.dumps({"kind": kind, "path": str(path)}))
 except (OSError, RuntimeError, ValueError):
     sys.exit(1)
 `;
@@ -35,6 +36,7 @@ export async function handleLink({ link, source }) {
   if (!reference || !toolbar) return "pass";
 
   const config = toolbar.content?.props ?? {};
+  const absolute = reference.startsWith("/") || (!source.machine && /^(?:[A-Za-z]:[\\/]|\\\\)/.test(reference));
   const model = () => ({
     focus: source, spaces: spaces(), panes: panes(), machines: machines(),
     terminals: terminals(), snapshot: shared("smartmate.snapshot"),
@@ -42,6 +44,12 @@ export async function handleLink({ link, source }) {
   const resolve = () => {
     const current = model();
     sourcePane(source, current.spaces, current.panes);
+    if (absolute && source.machine) {
+      if (current.machines.find(machine => machine.name === source.machine)?.layout !== "ready") {
+        throw new Error("Executor unavailable; reconnect before opening.");
+      }
+      return { machine: source.machine, folder: source.cwd };
+    }
     return resolveEditorTarget(current, config);
   };
   const target = resolve();
@@ -67,9 +75,21 @@ export async function handleLink({ link, source }) {
     return "handled";
   }
   if (kind !== "file") return "pass";
-  const action = target.machine ? fileAction(latest, path, line, column)
-    : { command: target.command, args: ["--reuse-window", "--goto", `${path}:${line}:${column}`] };
-  openDockedPreview(source, { root: target.folder, path, machine: target.machine,
+  const separator = !target.machine && /^(?:[A-Za-z]:[\\/]|\\\\)/.test(path) ? "\\" : "/";
+  const index = path.lastIndexOf(separator);
+  const root = absolute ? path.slice(0, index === 0 || (separator === "\\" && index === 2) ? index + 1 : index) : target.folder;
+  let action = null;
+  if (target.machine && !absolute) {
+    action = fileAction(latest, path, line, column);
+  } else {
+    const alias = config.sshHosts?.[target.machine];
+    const command = target.command ?? config.launcher ?? "code";
+    if (!target.machine || (typeof alias === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(alias))) {
+      action = { command, args: ["--reuse-window", ...(target.machine ? ["--remote", `ssh-remote+${alias}`] : []),
+        "--goto", `${path}:${line}:${column}`] };
+    }
+  }
+  openDockedPreview(source, { root, path, machine: target.machine,
     page: referencePage(link), line: link.line ?? null, code: action },
     { panes, run, shared, setShared });
   return "handled";
